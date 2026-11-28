@@ -709,29 +709,69 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // New-like notification popup ("99+ people liked you" dialog). NewLikeView.F() is the
-        // popup creator; y240 is the DialogStrategyQueue strategy that calls it. Patch both:
-        // F() -> return-void kills the popup at the display level (any caller path), and
-        // y240.b() -> false prevents the strategy gate from firing at all.
+        // "People liked you" popups — target the actual dialog creator classes directly.
+        // These are stable CamelCase classes that survive obfuscation.
+        //
+        // 1. NewLikeView — "99+ people liked you" dialog
+        //    Static method F(Act, CoreLikers.a, y20)V creates and shows the dialog
         classDefByOrNull("Lcom/p1/mobile/putong/core/ui/seepop/NewLikeView;")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.name == "F" && AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.returnType == "V" && method.parameterTypes.size == 3 &&
-                    method.parameterTypes[0] == "Lcom/p1/mobile/android/app/Act;" &&
-                    method.parameterTypes[1].contains("CoreLikers") &&
-                    method.parameterTypes[2].contains("y20")
+                // F() is static void with 3 params, first is Act
+                if (AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.returnType == "V" &&
+                    method.parameterTypes.size == 3 &&
+                    method.parameterTypes[0].contains("Act") &&
+                    method.parameterTypes[1].contains("CoreLikers")
                 ) {
                     method.addInstructions(0, RETURN_VOID)
                 }
             }
         }
 
-        val newLikeStrategyFingerprint = Fingerprint(filters = listOf(string("new_like_dialog_show_count_")))
-        newLikeStrategyFingerprint.matchOrNull()?.classDef?.let { classDef ->
+        // 2. zw3 — "X people liked you while you were away" / "X more people liked you" offline popup
+        //    Static method J(Act, int, CoreLikers.a)V creates and shows the dialog
+        //    Also L(Act, int)V for SVIP see-recover popup
+        classDefByOrNull("Ll/zw3;")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.returnType == "Z" && method.parameterTypes.size == 1 &&
-                    (method.parameterTypes[0].contains("lwl") || method.parameterTypes[0].contains("aqm"))
+                // J() is static void with 3 params (Act, int, CoreLikers.a)
+                // L() is static void with 2 params (Act, int)
+                if (AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.returnType == "V" &&
+                    method.parameterTypes.isNotEmpty() &&
+                    method.parameterTypes[0].contains("Act")
                 ) {
+                    // Check if this method contains the offline popup config key
+                    val hasOfflinePopup = method.cachedInstructions().any { instr ->
+                        instr is ReferenceInstruction &&
+                        (instr.reference as? StringReference)?.string == "p_offline_popup"
+                    }
+                    val hasSvipPopup = method.cachedInstructions().any { instr ->
+                        instr is ReferenceInstruction &&
+                        (instr.reference as? StringReference)?.string == "p_see_popup_expired_svip"
+                    }
+                    if (hasOfflinePopup || hasSvipPopup) {
+                        method.addInstructions(0, RETURN_VOID)
+                    }
+                }
+            }
+        }
+
+        // 3. Strategy gates — void the methods that decide whether to show these popups
+        //    si60 is the strategy for p_offline_popup
+        classDefByOrNull("Ll/si60;")?.let { classDef ->
+            mutableClassDefBy(classDef).methods.forEach { method ->
+                // Gate methods return boolean
+                if (method.returnType == "Z") {
+                    method.addInstructions(0, RETURN_FALSE)
+                }
+            }
+        }
+
+        // 4. y240 is the strategy for p_new_like_notification_popup
+        classDefByOrNull("Ll/y240;")?.let { classDef ->
+            mutableClassDefBy(classDef).methods.forEach { method ->
+                // Gate methods return boolean
+                if (method.returnType == "Z") {
                     method.addInstructions(0, RETURN_FALSE)
                 }
             }
