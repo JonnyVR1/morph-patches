@@ -140,6 +140,7 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | Screenshot warning (`pnf0`) | `string("p_get_screenshoot_warning")` + static `()Z` shape |
 | Recall-match popup (`ih9`) | `string("p_recall_match_popup")` + `string("p_match_invitation_popup")` in ONE `(Act,GrowthPushConfig,*)V` method |
 | UX questionnaire (`ytb`) | `string("/experience-questionnaire?scene=")` in a `(QuestionnaireScene,QuestionnaireStrategy)Lrx/c;` method |
+| **Liked-you popups (7.5.6.1)** | `Ll/c9f;` gate `b(hu8)Z` (new-like notification); `Ll/ej7;` creator `a(hu8)Ljava/lang/Object;` default case (offline popup, case 3); `Ll/z6l;` gate `b(hu8)Z` (SVIP see-recover) — all voided to suppress popups |
 | Push poster (`c0j0`) | `string("bundle_from_notification")` + static `(PushMessage,PendingIntent,Intent,Action,Action)V` shape |
 | Buzz prolong (`i4x`) | `string("buzzProlong")` in a `()I` method (INLINED constant — gotcha #18, not fieldAccess) |
 | Mock-location flag (`nr5`) | UNIQUE `methodCall(Location.isFromMockProvider()Z)`; resolved pre-gate |
@@ -300,7 +301,7 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 - See-purchase-guide dialog (`rcf.call` case1, shared 29-case dispatcher): case-entry detection failed.
 - Deck insert filters (`tq3`/`uu3` shared cases): case-entry detection failed; old consumer backstop GONE.
 - aiChatCompanion (`j4e.o`): count branch targets TOAST/failure path; recipe inapplicable.
-- **"Liked you" popups (re-audit Nov 28):** the 7.5.4-era targets are DEAD on 7.5.6.1 — `NewLikeView.F(Act,CoreLikers.a,y20)V` no longer exists (only `static String s(User)`); `si60`/`y240` strategy classes and `zw3.J/L` are absent or unrelated (name-reuse hazard). The config-key strings now live in Ll/ lambda callables: `p_new_like_notification_popup` → `Ll/c9f;` (`a(Ll/hu8;)Ljava/lang/Object;`), `new_like_dialog_show_count_` → `Ll/q9f;`, `p_offline_popup` → `Ll/ej7;` (shared dispatcher) + `Ll/lb8;` + `Ll/z6l;`, `p_see_popup_expired_svip` → `Ll/z6l;`/`Ll/bth;`/`Ll/uhi;`. The UiCleanup block was reduced to a shape+string anchor on the 7.5.4 recipe (currently inert here); case-level surgery on `ej7`/`c9f` is pending — shared-dispatcher rules apply. The former blind "void all boolean methods" blocks on `si60`/`y240` were removed as name-reuse landmines.
+- Experimental voice-to-text 7a: anchor string GONE; no client-side gate found (server-gated).
 - Experimental voice-to-text 7a: anchor string GONE; no client-side gate found (server-gated).
 - Already dead in 7.5.4: meetEntranceBanner, suggestedUsersBanner, meetNewLikersData, serverDataFlagSetter/newLikesFlagSetter, mb90, coreData, secretCrush; ChatPartnerConfig messageLimit + PlatinumPinChat getLevel removed upstream.
 
