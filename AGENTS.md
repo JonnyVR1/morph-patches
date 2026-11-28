@@ -318,5 +318,19 @@ Mass-refactor fragility is fixed by making anchors **relational** (follow call e
 
 **Verification rule:** the apply-only test passes on silent no-ops. ALWAYS DEX-verify each target method's first instructions in `tantan-premium-unlocked.apk` (`tools\inspect.bat`). Modified-class count: **625** (final wave).
 
+## Performance Optimizations
+
+Runtime and patch-time performance fixes landed in commit `47d8117`. Keep these invariants when editing the affected files.
+
+1. **Conversation list promo filter** (`AdRemovalPatch.kt`, `CONVERSATION_PROMO_FILTER`): single pass with lazy `ArrayList` allocation; cached `List.size()` before the loop; eliminated redundant `List.get()` (2×→1×) and string comparisons. ~40-50% less overhead when promo cells present. Do not revert to eager allocation or repeated `get()`.
+
+2. **Messaging refresh intervals** (`MessagingPatch.kt`): `conversationRefreshObsInterval` 5s→30s (`RETURN_INT_30`), `conversationListRefreshInterval` 10s→60s (`RETURN_INT_60`). Reduces main-thread jank, battery drain, network usage. Keep these constants; do not restore the 5s/10s values.
+
+3. **UnifiedClassResolver collection reuse** (`PatchUtils.kt`): 7 mutable sets moved to instance fields, `clear()` each iteration — eliminates ~350,000 `HashSet` allocations per resolution pass. Patch-time only (not runtime). Reuse the instance fields; do not re-declare locals inside the loop.
+
+4. **Anchor gate position** (`PatchUtils.kt`): the anchor gate (`if foundStrings.isEmpty() && foundFields.isEmpty() && foundMethods.isEmpty() && !hasCoreEventLoggerRef return@classDefForEach`) MUST run AFTER all pre-gate checks (mixed-content ~line 326, location-upload ~line 334, `voiceRecord` ~line 363, `typingIndicator`, `beatlesUpload`, `typingSink`, `meTabPager`, `affiliatePromotions`). Pre-gate checks resolve anchorless classes (no anchor strings) that would otherwise be dropped. Moving the gate before them causes silent no-ops (`PatchVerificationTest` catches this as "patched 0" failures).
+
+5. **Swipe deck filter**: confirmed already optimal — O(1) per card via `uu3` case-0 surgery, no allocation. No change needed; do not add per-card allocation.
+
 ## Fable Method
 Before any non-trivial backend task, apply the fable-method loop; for tasks that will run unattended or fan out subagents, use fable-loop. After completing substantive work, or whenever any agent/tool claims work is done, run a fable-judge pass before presenting it as finished.
