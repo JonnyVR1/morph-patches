@@ -89,7 +89,7 @@ private const val RETURN_DOUBLE_MAX = """
 """
 
 private val FAKE_CONV_UPSERT_GUARD = """
-    iget-object v0, v2, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
+    iget-object v0, p0, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
     if-eqz v0, :morph_g1_orig
     const-string v1, "fakeReceiveLikeGuideSVip"
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
@@ -843,10 +843,9 @@ val messagingPatch = bytecodePatch(
         // a local fake-factory lambda (no server-merge caller), so guarding this single public
         // static (Conversation)V upsert suppresses LOCAL like-guide promos only. Drop the two
         // pure promo convTypes before the DB write; everything else (fake_one_side*,
-        // intlSeeChatRequest, real server conversations) passes through. The method has 3 regs
-        // (static: conversation=p0=v2, scratch v0/v1); the original prologue redefines v0/v1
-        // before reading them. Match by shape + the (Conversation,*)V DB upsert call, never
-        // the obfuscated names (gotcha #17/#18).
+        // intlSeeChatRequest, real server conversations) passes through. Uses p0 for the
+        // Conversation parameter (register-agnostic; gotcha #9 compliant). Match by shape +
+        // the (Conversation,*)V DB upsert call, never the obfuscated names (gotcha #17/#18).
         resolver.getMiscClass("convUpsert")?.let { classDef ->
             val targets = mutableClassDefBy(classDef).methods.filter { method ->
                 AccessFlags.PUBLIC.isSet(method.accessFlags) &&
