@@ -505,69 +505,41 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // Suppress the top-of-swipe-screen likers-float promo banner ("X more people liked you" /
-        // "See who likes me"). The home presenter (obfuscated; 7.5.4 Ll/g350;) runs the pipeline
-        //   CoreLikers.P6() -> filter(O3) -> throttle -> filter(J7) -> filter(K7) -> L7 -> NewMainAct.k7()
-        // O3 is the FIRST filter: a STATIC Boolean(CoreLikers$a) predicate that returns true iff the
-        // trigger is home_total_liker_float / home_new_liker_float. Forcing O3 -> Boolean.FALSE kills
-        // the whole pipeline (the 2-line banner AND the related SEE_ANIM avatar bubble) without
-        // touching other likers features (msg badge home_tab_msg, new_like_dialog, my_privilege_liker,
-        // the See-Who-Likes-Me page). All NewMainAct.k7() callers are downstream of O3.
-        //
-        // The previous attempt anchored on string("home_total_liker_float")/string("home_new_liker_float")
-        // and filtered returnType=="Z": that NEVER matched, because those triggers are ENUM FIELD
-        // accesses (sget-object CoreLikers$LikersTriggerBy;->...), not const-string, and O3 returns
-        // boxed Ljava/lang/Boolean; (not Z). The block was a no-op. Resolve the presenter via the
-        // unique stable pref key "see_anim_show_times_after_launch" (g350-only), then select O3 by
-        // static + Boolean return + CoreLikers$a param + both enum field accesses (cardinality 1;
-        // J7/K7 are instance methods with an ii70 param, so they are excluded).
-        val homePresenterClassFingerprint = Fingerprint(
-            filters = listOf(
-                string("see_anim_show_times_after_launch"),
-            )
-        )
-
-        homePresenterClassFingerprint.matchOrNull()?.classDef?.let { classDef ->
-            val mutable = mutableClassDefBy(classDef)
-            val floatFilter = mutable.methods.firstOrNull { method ->
-                AccessFlags.STATIC.isSet(method.accessFlags) &&
-                method.returnType == "Ljava/lang/Boolean;" &&
-                method.parameterTypes.size == 2 &&
-                method.parameterTypes[0] == classDef.type &&
-                method.cachedInstructions().any { instr ->
-                    instr is ReferenceInstruction && instr.reference is FieldReference &&
-                    (instr.reference as FieldReference).name == "home_total_liker_float"
-                } &&
-                method.cachedInstructions().any { instr ->
-                    instr is ReferenceInstruction && instr.reference is FieldReference &&
-                    (instr.reference as FieldReference).name == "home_new_liker_float"
-                }
+        // Top-of-swipe-screen likers-float promo banner ("X people liked you" / "See who likes me",
+        // e.g. "99+ people liked you"). Pipeline (ddf:3596):
+        //   CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> rcf(17) -> NewMainAct.k7() banner.
+        // The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was folded into the
+        // SHARED kbf lambda dispatcher as packed-switch case 28 (call(Object)Object returns
+        // Boolean.valueOf(trigger==home_total_liker_float || home_new_liker_float)). NEVER prepend-void
+        // a shared dispatcher (gotcha #20) — that breaks every other case. Instead inject an early guard
+        // at index 0: if the case index b==28, return Boolean.FALSE (kills the banner + the SEE_ANIM
+        // avatar bubble, without touching msg-badge home_tab_msg, new_like_dialog, my_privilege_liker,
+        // or the See-Who-Likes-Me page); every other case falls through to the original switch untouched.
+        // kbf.call is instance, regs=7 (this=p0=v5, obj=p1=v6). v0/v1 are free at entry (the original
+        // sets them after [0]). Pass registerCount=7 to preflightSmali so dexlib2 does NOT renumber the
+        // params — the original body references v5/v6 literally, so growing registers would corrupt them.
+        resolver.getUiCleanupClass("likersFloatDispatcher")?.let { classDef ->
+            val caseField = classDef.fields.firstOrNull { it.type == "I" }?.name ?: "b"
+            val bannerOffBody = """
+                iget v0, p0, ${classDef.type}->$caseField:I
+                const/16 v1, 0x1c
+                if-ne v0, v1, :kbf_fallthrough
+                const/4 v0, 0x0
+                invoke-static {v0}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
+                move-result-object v0
+                return-object v0
+                :kbf_fallthrough
+                nop
+            """.trimIndent()
+            val dispatcher = mutableClassDefBy(classDef).methods.firstOrNull { m ->
+                m.name == "call" &&
+                    m.returnType == "Ljava/lang/Object;" &&
+                    m.parameterTypes == listOf("Ljava/lang/Object;") &&
+                    !AccessFlags.STATIC.isSet(m.accessFlags)
             }
-            floatFilter?.let { method ->
-                val falseBody = """
-                    const/4 v0, 0x0
-                    invoke-static {v0}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
-                    move-result-object v0
-                    return-object v0
-                """
-                method.preflightSmali(falseBody, 4)
-                method.addInstructions(0, falseBody)
-                mutable.methods
-                    .filter { m ->
-                        AccessFlags.STATIC.isSet(m.accessFlags) &&
-                        m.returnType == "V" &&
-                        m.parameterTypes == method.parameterTypes &&
-                        m.cachedInstructions().any { instr ->
-                            instr is ReferenceInstruction && (instr.reference as? MethodReference)?.let {
-                                it.definingClass == classDef.type && it.returnType == "Z" &&
-                                    it.parameterTypes.size == 1
-                            } == true
-                        }
-                    }
-                    .forEach { m ->
-                        m.preflightSmali(RETURN_VOID, 1)
-                        m.addInstructions(0, RETURN_VOID)
-                    }
+            if (dispatcher != null) {
+                dispatcher.preflightSmali(bannerOffBody, 8)
+                dispatcher.addInstructions(0, bannerOffBody)
             }
         }
 

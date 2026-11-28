@@ -316,6 +316,32 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["mockLocationFlag"] = classDef
             }
 
+            // likersFloatDispatcher (Ll/kbf; in 7.5.6.1): the top-of-swipe likers-float banner
+            // predicate ("X people liked you" / "See who likes me", O3 in the old layout) is now a
+            // packed-switch CASE inside this SHARED lambda dispatcher's call(Object)Object
+            // (new kbf(28) wired at CoreLikers.Q().filter(...), ddf:3596). There is no standalone
+            // O3 method anymore, so the old class-fingerprint-by-pref-key block was a silent no-op.
+            // Resolve the dispatcher by method+field SHAPE (instance call(Object)Object whose body
+            // reads BOTH CoreLikers$LikersTriggerBy.home_*_liker_float enum fields), never the class
+            // name (gotcha #17/#20). Pre-gate: kbf carries no anchor strings.
+            if ("likersFloatDispatcher" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.name == "call" &&
+                        m.returnType == "Ljava/lang/Object;" &&
+                        m.parameterTypes.size == 1 &&
+                        m.parameterTypes[0] == "Ljava/lang/Object;" &&
+                        !AccessFlags.STATIC.isSet(m.accessFlags) &&
+                        m.sharedCachedInstructions().count { instr ->
+                            instr is ReferenceInstruction &&
+                                (instr.reference as? FieldReference)?.definingClass ==
+                                    "Lcom/p1/mobile/putong/core/api/CoreLikers\$LikersTriggerBy;" &&
+                                (instr.reference as? FieldReference)?.name in
+                                    setOf("home_total_liker_float", "home_new_liker_float")
+                        } >= 2
+                }) {
+                resolvedClasses["likersFloatDispatcher"] = classDef
+            }
+
             // Mixed-content hardening candidates: every class calling WebSettings.setMixedContentMode.
             // Collected before the anchor gate (jb10 carries no anchor strings). The patch edits only
             // const-0 feeds (NEVER_ALLOW), so mode-2 sites (AdMob lw0, Weibo) are untouched by design.
