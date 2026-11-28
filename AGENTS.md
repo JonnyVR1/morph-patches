@@ -140,7 +140,7 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | Screenshot warning (`pnf0`) | `string("p_get_screenshoot_warning")` + static `()Z` shape |
 | Recall-match popup (`ih9`) | `string("p_recall_match_popup")` + `string("p_match_invitation_popup")` in ONE `(Act,GrowthPushConfig,*)V` method |
 | UX questionnaire (`ytb`) | `string("/experience-questionnaire?scene=")` in a `(QuestionnaireScene,QuestionnaireStrategy)Lrx/c;` method |
-| **Liked-you popups (7.5.6.1)** | `Ll/c9f;` gate `b(hu8)Z` (new-like notification); `Ll/ej7;` creator `a(hu8)Ljava/lang/Object;` default case (offline popup, case 3); `Ll/z6l;` gate `b(hu8)Z` (SVIP see-recover) — all voided to suppress popups |
+| **Liked-you popups (7.5.6.1)** | `Ll/c9f;` gate `b(hu8)Z` (new-like notification, anchored on `p_new_like_notification_popup`); `Ll/ej7;` creator `a(hu8)Ljava/lang/Object;` default case (offline popup, case 3, anchored on `p_offline_popup` + `LikersDialogView`); `Ll/z6l;` gate `b(hu8)Z` (SVIP see-recover, anchored on `p_see_popup_expired_svip` + `SVipSeeRecoverDlg`) — all voided to suppress popups via relational anchoring (Gotcha #17 compliant) |
 | Push poster (`c0j0`) | `string("bundle_from_notification")` + static `(PushMessage,PendingIntent,Intent,Action,Action)V` shape |
 | Buzz prolong (`i4x`) | `string("buzzProlong")` in a `()I` method (INLINED constant — gotcha #18, not fieldAccess) |
 | Mock-location flag (`nr5`) | UNIQUE `methodCall(Location.isFromMockProvider()Z)`; resolved pre-gate |
