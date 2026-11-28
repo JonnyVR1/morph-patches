@@ -709,11 +709,12 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // "People liked you" popups — 7.5.6.1 targets (shared-dispatcher case surgery).
+        // "People liked you" popups — 7.5.6.1 targets (relational anchoring, not hardcoded names).
         //
         // 1. c9f — new-like notification popup (p_new_like_notification_popup)
         //    Gate method b(hu8)Z controls whether the popup shows. Void it to suppress.
-        classDefByOrNull("Ll/c9f;")?.let { classDef ->
+        //    Anchored via resolver: "p_new_like_notification_popup" string.
+        resolver.getDialogClass("newLikeNotificationPopup")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
                 if (method.name == "b" && method.returnType == "Z" &&
                     method.parameterTypes.size == 1
@@ -724,33 +725,22 @@ val uiCleanupPatch = bytecodePatch(
         }
 
         // 2. ej7 — offline popup dispatcher (p_offline_popup, case 3)
-        //    The gate b() already returns false for case 3, but add defense-in-depth by
-        //    voiding the creator a() method's default case (where the popup is created).
-        //    Since ej7 is a shared dispatcher with a switch statement, we inject return-object null
-        //    at the start of the default case branch.
-        classDefByOrNull("Ll/ej7;")?.let { classDef ->
+        //    NOTE: In 7.5.6.1, the gate b() already returns false for case 3 (dead code in stock).
+        //    This patch is defense-in-depth only. The creator a() default case is unreachable.
+        //    Anchored via resolver: "p_offline_popup" + "LikersDialogView" strings.
+        resolver.getDialogClass("ok3")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
                 if (method.name == "a" && method.returnType == "Ljava/lang/Object;") {
-                    // Find the default case entry (after the switch instruction)
                     val instructions = method.cachedInstructions()
-                    val switchIndex = instructions.indexOfFirst { instr ->
-                        instr.opcode.name.startsWith("packed-switch") ||
-                        instr.opcode.name.startsWith("sparse-switch")
+                    val defaultCaseIndex = instructions.indexOfFirst { instr ->
+                        val strRef = (instr as? ReferenceInstruction)?.reference as? StringReference
+                        strRef?.string == "p_offline_popup"
                     }
-                    if (switchIndex >= 0) {
-                        // Find the first instruction after the switch that's not a case label
-                        // and inject return-object null there (this kills the default case)
-                        val defaultCaseIndex = instructions.indexOfFirst { instr ->
-                            val strRef = (instr as? ReferenceInstruction)?.reference as? StringReference
-                            strRef?.string == "p_offline_popup"
-                        }
-                        if (defaultCaseIndex > 0) {
-                            // Inject return-object null before the p_offline_popup string reference
-                            method.addInstructions(defaultCaseIndex, """
-                                const/4 v0, 0x0
-                                return-object v0
-                            """)
-                        }
+                    if (defaultCaseIndex > 0) {
+                        method.addInstructions(defaultCaseIndex, """
+                            const/4 v0, 0x0
+                            return-object v0
+                        """)
                     }
                 }
             }
@@ -759,7 +749,8 @@ val uiCleanupPatch = bytecodePatch(
         // 3. z6l — SVIP see-recover popup (p_see_popup_expired_svip)
         //    The gate method b(hu8)Z creates the popup as a side effect, then returns false.
         //    Void the entire method to prevent the side-effect creation.
-        classDefByOrNull("Ll/z6l;")?.let { classDef ->
+        //    Anchored via resolver: "p_see_popup_expired_svip" + "SVipSeeRecoverDlg" strings.
+        resolver.getDialogClass("svipSeeRecoverPopup")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
                 if (method.name == "b" && method.returnType == "Z" &&
                     method.parameterTypes.size == 1

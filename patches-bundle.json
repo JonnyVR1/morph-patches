@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-11-28T14:10:34",
-  "description": "## Tantan 7.5.6.1 — Popup suppression + maps fix\n\n- FIXED: \"X people liked you\" popups suppressed via shared-dispatcher case surgery\n  - c9f (new-like notification): gate method b() voided\n  - ej7 (offline popup, case 3): creator method a() default case returns null\n  - z6l (SVIP see-recover): gate method b() voided\n- Maps empty-screen fix from previous wave (Dynamite/Chimera package-literal rewrite) retained\n- All 16 patches apply to 7.5.6.1 (2756110)\n- DEX-verified: c9f.b(), z6l.b() return false; ej7.a() default case returns null\n\nUpdated: 2026-11-28T14:10:34",
+  "created_at": "2026-11-28T14:26:25",
+  "description": "## Tantan 7.5.6.1 — Popup suppression (relational anchoring)\n\n- FIXED: \"X people liked you\" popups suppressed via relational anchoring (not hardcoded names)\n  - c9f (new-like notification): gate method b() voided, anchored on \"p_new_like_notification_popup\"\n  - ej7 (offline popup, case 3): creator method a() default case returns null, anchored on \"p_offline_popup\" + \"LikersDialogView\"\n  - z6l (SVIP see-recover): gate method b() voided, anchored on \"p_see_popup_expired_svip\" + \"SVipSeeRecoverDlg\"\n- Maps empty-screen fix from previous wave retained\n- All 16 patches apply to 7.5.6.1 (2756110)\n- DEX-verified: c9f.b(), z6l.b() return false; ej7.a() default case returns null\n- Relational anchoring survives obfuscation churn (Gotcha #17 compliant)\n\nUpdated: 2026-11-28T14:26:25",
   "download_url": "https://github.com/JonnyVR1/morph-patches/releases/download/v0.0.1-dev2/patches-0.0.1-dev2.mpp",
   "signature_download_url": null,
   "version": "0.0.1-dev2"
