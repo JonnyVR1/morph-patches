@@ -229,24 +229,32 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         adsAnchorStrings +
         miscAnchorStrings
     
+    private val foundStrings = mutableSetOf<String>()
+    private val foundFields = mutableSetOf<String>()
+    private val foundMethods = mutableSetOf<String>()
+    private val methodCallFull = mutableSetOf<String>()
+    private val methodCallSigs = mutableSetOf<String>()
+    private val methodCallFullSigs = mutableSetOf<String>()
+    private val methodNameRet = mutableSetOf<String>()
+
     fun resolve() {
         context.classDefForEach { classDef ->
             val classType = classDef.type
-            if (classType.startsWith("Landroid/") || 
+            if (classType.startsWith("Landroid/") ||
                 classType.startsWith("Lkotlin/") ||
                 classType.startsWith("Ljava/")) {
                 return@classDefForEach
             }
-            
+
             val isSettingsUi = classType.startsWith("Lcom/p1/mobile/putong/core/ui/settings/")
-            
-            val foundStrings = mutableSetOf<String>()
-            val foundFields = mutableSetOf<String>()
-            val foundMethods = mutableSetOf<String>()
-            val methodCallFull = mutableSetOf<String>()
-            val methodCallSigs = mutableSetOf<String>()
-            val methodCallFullSigs = mutableSetOf<String>()
-            val methodNameRet = mutableSetOf<String>()
+
+            foundStrings.clear()
+            foundFields.clear()
+            foundMethods.clear()
+            methodCallFull.clear()
+            methodCallSigs.clear()
+            methodCallFullSigs.clear()
+            methodNameRet.clear()
             var hasZUserMethod = false
             var hasCoreEventLoggerRef = false
             
@@ -419,10 +427,14 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["typingSink"] = classDef
             }
 
+
+            
+            // Anchor gate: skip resolve* dispatch for classes with no anchor strings/fields/methods.
+            // Pre-gate checks above (mixed-content, location, voiceRecord, etc.) already ran.
             if (foundStrings.isEmpty() && foundFields.isEmpty() && foundMethods.isEmpty() && !hasCoreEventLoggerRef) {
                 return@classDefForEach
             }
-            
+
             resolveAnalytics(foundStrings, classDef, hasCoreEventLoggerRef, methodCallFull)
             resolveUiCleanup(foundStrings, classDef)
             resolveDialogs(foundStrings, classDef)

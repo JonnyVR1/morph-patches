@@ -51,67 +51,56 @@ private val CONVERSATION_PROMO_FILTER = """
     invoke-interface {v1}, Ljava/util/List;->size()I
     move-result v2
     const/4 v3, 0x0
+    const/4 v0, 0x0
     :morph_scan
     if-ge v3, v2, :morph_end
     invoke-interface {v1, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
     move-result-object v4
-    instance-of v0, v4, Lcom/p1/mobile/putong/core/data/Conversation;
-    if-eqz v0, :morph_scan_next
+    instance-of v4, v4, Lcom/p1/mobile/putong/core/data/Conversation;
+    if-eqz v4, :morph_add_check
+    invoke-interface {v1, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v4
     check-cast v4, Lcom/p1/mobile/putong/core/data/Conversation;
     iget-object v4, v4, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
-    if-eqz v4, :morph_scan_next
-    const-string v0, "fakeReceiveLikeGuideSVip"
-    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v0
-    if-nez v0, :morph_build
-    const-string v0, "fakeIntlReceiveLikeGuideSVip"
-    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v0
-    if-nez v0, :morph_build
-    const-string v0, "intlSeeChatRequest"
-    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v0
-    if-nez v0, :morph_build
-    :morph_scan_next
-    add-int/lit8 v3, v3, 0x1
-    goto :morph_scan
-    :morph_build
+    if-eqz v4, :morph_add_check
+    const-string v5, "fakeReceiveLikeGuideSVip"
+    invoke-virtual {v5, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v4
+    if-nez v4, :morph_promo
+    const-string v5, "fakeIntlReceiveLikeGuideSVip"
+    invoke-virtual {v5, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v4
+    if-nez v4, :morph_promo
+    const-string v5, "intlSeeChatRequest"
+    invoke-virtual {v5, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v4
+    if-nez v4, :morph_promo
+    :morph_add_check
+    if-eqz v0, :morph_next
+    invoke-interface {v1, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v4
+    invoke-virtual {v0, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    goto :morph_next
+    :morph_promo
+    if-nez v0, :morph_alloc_done
     new-instance v0, Ljava/util/ArrayList;
     invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
-    const/4 v2, 0x0
-    :morph_loop
-    invoke-interface {v1}, Ljava/util/List;->size()I
-    move-result v4
-    if-ge v2, v4, :morph_done
-    invoke-interface {v1, v2}, Ljava/util/List;->get(I)Ljava/lang/Object;
-    move-result-object v3
-    instance-of v4, v3, Lcom/p1/mobile/putong/core/data/Conversation;
-    if-eqz v4, :morph_add
-    check-cast v3, Lcom/p1/mobile/putong/core/data/Conversation;
-    iget-object v4, v3, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
-    if-eqz v4, :morph_add
-    const-string v3, "fakeReceiveLikeGuideSVip"
-    invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v3
-    if-nez v3, :morph_skip
-    const-string v3, "fakeIntlReceiveLikeGuideSVip"
-    invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v3
-    if-nez v3, :morph_skip
-    const-string v3, "intlSeeChatRequest"
-    invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v3
-    if-nez v3, :morph_skip
-    :morph_add
-    invoke-interface {v1, v2}, Ljava/util/List;->get(I)Ljava/lang/Object;
-    move-result-object v3
-    invoke-virtual {v0, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-    :morph_skip
-    add-int/lit8 v2, v2, 0x1
-    goto :morph_loop
-    :morph_done
-    move-object/16 p2, v0
+    const/4 v4, 0x0
+    :morph_copy
+    if-ge v4, v3, :morph_alloc_done
+    invoke-interface {v1, v4}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v5
+    invoke-virtual {v0, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    add-int/lit8 v4, v4, 0x1
+    goto :morph_copy
+    :morph_alloc_done
+    :morph_next
+    add-int/lit8 v3, v3, 0x1
+    goto :morph_scan
     :morph_end
+    if-eqz v0, :morph_keep
+    move-object/16 p2, v0
+    :morph_keep
 """
 
 private val omsAdCardPipelineFingerprint = Fingerprint(
@@ -629,7 +618,7 @@ val adRemovalPatch = bytecodePatch(
                 }
                 check(targets.size == 1) { "conversations adapter setter cardinality ${targets.size}" }
                 targets.forEach { method ->
-                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 57)
+                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 46)
                     method.addInstructions(0, CONVERSATION_PROMO_FILTER)
                 }
             }

@@ -68,6 +68,16 @@ private const val RETURN_INT_10 = """
     return v0
 """
 
+private const val RETURN_INT_30 = """
+    const/16 v0, 0x1e
+    return v0
+"""
+
+private const val RETURN_INT_60 = """
+    const/16 v0, 0x3c
+    return v0
+"""
+
 private const val RETURN_LONG_MAX = """
     const-wide v0, 0x7fffffffffffffffL
     return-wide v0
@@ -639,12 +649,12 @@ val messagingPatch = bytecodePatch(
                     method.name !in EXCLUDED_METHODS &&
                         method.accessesField(CONVERSATION_REFRESH_INTERVAL_CONFIG_CLASS, "conversationRefreshObsInterval") &&
                         method.returnType == "I" &&
-                        method.parameterTypes.isEmpty() -> method.addInstructions(0, RETURN_INT_5)
+                        method.parameterTypes.isEmpty() -> method.addInstructions(0, RETURN_INT_30)
 
                     method.name !in EXCLUDED_METHODS &&
                         method.accessesField(CONVERSATION_REFRESH_INTERVAL_CONFIG_CLASS, "conversationListRefreshInterval") &&
                         method.returnType == "I" &&
-                        method.parameterTypes.isEmpty() -> method.addInstructions(0, RETURN_INT_10)
+                        method.parameterTypes.isEmpty() -> method.addInstructions(0, RETURN_INT_60)
 
                     method.name !in EXCLUDED_METHODS &&
                         method.accessesField(CONVERSATION_REFRESH_INTERVAL_CONFIG_CLASS, "monitorEnable") &&
