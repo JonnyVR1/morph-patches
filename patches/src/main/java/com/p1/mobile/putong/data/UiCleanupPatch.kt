@@ -709,30 +709,62 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // New-like notification popup ("99+ people liked you" / "X more people liked you").
-        // String+shape anchored: the static void creator carries the config key
-        // "p_new_like_notification_popup" (first arg of pke.c(...) in 7.5.4's NewLikeView.F).
-        // No obfuscated method names are required.
+        // "People liked you" popups — 7.5.6.1 targets (shared-dispatcher case surgery).
         //
-        // NOTE (7.5.6.1): the creator body moved into a Ll/ callable lambda and the class-name
-        // targets used by the previous revision (zw3, si60, y240) are DEAD or name-reuse classes
-        // there (AGENTS.md §20) - the former blind "void all boolean methods" blocks were removed
-        // as landmines. On 7.5.6.1 this block is a documented no-op until the shared-dispatcher
-        // case surgery on §20's pending list lands; the offline-popup variant (p_offline_popup,
-        // now inside Ll/ej7 case branches) likewise.
-        classDefByOrNull("Lcom/p1/mobile/putong/core/ui/seepop/NewLikeView;")?.let { classDef ->
+        // 1. c9f — new-like notification popup (p_new_like_notification_popup)
+        //    Gate method b(hu8)Z controls whether the popup shows. Void it to suppress.
+        classDefByOrNull("Ll/c9f;")?.let { classDef ->
             mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.implementation == null) return@forEach
-                val hasPopupKey = method.cachedInstructions().any { instr ->
-                    instr is ReferenceInstruction &&
-                    (instr.reference as? StringReference)?.string == "p_new_like_notification_popup"
-                }
-                if (hasPopupKey && AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.returnType == "V" &&
-                    method.parameterTypes.isNotEmpty() &&
-                    method.parameterTypes[0].contains("Act")
+                if (method.name == "b" && method.returnType == "Z" &&
+                    method.parameterTypes.size == 1
                 ) {
-                    method.addInstructions(0, RETURN_VOID)
+                    method.addInstructions(0, RETURN_FALSE)
+                }
+            }
+        }
+
+        // 2. ej7 — offline popup dispatcher (p_offline_popup, case 3)
+        //    The gate b() already returns false for case 3, but add defense-in-depth by
+        //    voiding the creator a() method's default case (where the popup is created).
+        //    Since ej7 is a shared dispatcher with a switch statement, we inject return-object null
+        //    at the start of the default case branch.
+        classDefByOrNull("Ll/ej7;")?.let { classDef ->
+            mutableClassDefBy(classDef).methods.forEach { method ->
+                if (method.name == "a" && method.returnType == "Ljava/lang/Object;") {
+                    // Find the default case entry (after the switch instruction)
+                    val instructions = method.cachedInstructions()
+                    val switchIndex = instructions.indexOfFirst { instr ->
+                        instr.opcode.name.startsWith("packed-switch") ||
+                        instr.opcode.name.startsWith("sparse-switch")
+                    }
+                    if (switchIndex >= 0) {
+                        // Find the first instruction after the switch that's not a case label
+                        // and inject return-object null there (this kills the default case)
+                        val defaultCaseIndex = instructions.indexOfFirst { instr ->
+                            val strRef = (instr as? ReferenceInstruction)?.reference as? StringReference
+                            strRef?.string == "p_offline_popup"
+                        }
+                        if (defaultCaseIndex > 0) {
+                            // Inject return-object null before the p_offline_popup string reference
+                            method.addInstructions(defaultCaseIndex, """
+                                const/4 v0, 0x0
+                                return-object v0
+                            """)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. z6l — SVIP see-recover popup (p_see_popup_expired_svip)
+        //    The gate method b(hu8)Z creates the popup as a side effect, then returns false.
+        //    Void the entire method to prevent the side-effect creation.
+        classDefByOrNull("Ll/z6l;")?.let { classDef ->
+            mutableClassDefBy(classDef).methods.forEach { method ->
+                if (method.name == "b" && method.returnType == "Z" &&
+                    method.parameterTypes.size == 1
+                ) {
+                    method.addInstructions(0, RETURN_FALSE)
                 }
             }
         }
