@@ -357,6 +357,51 @@ val gmsCompatibilityPatch = bytecodePatch(
             }
         }
 
+        // ── Dynamite/Chimera package-literal rewrite (maps_dynamite fix, 7.5.6.1) ──
+        // The maps renderer is loaded from the GMS package via Chimera/DynamiteModule. Since the
+        // 7.5.6.1 mass refactor the loader logic lives in Ll/* classes (was the stably-named
+        // com.google.android.gms.dynamite.DynamiteModule), which the gmsClasses prefix whitelist
+        // never collected — so the exact "com.google.android.gms" literals in the loader's
+        // provider-equals gate and createPackageContext call stayed pointed at the real Play
+        // Services package, module resolution failed silently (exception swallowed downstream),
+        // and SupportMapFragment rendered an empty gray map. The resolver collects these classes
+        // relationally (chimera/dynamite marker strings + package literal + provider/context
+        // resolution calls), so this survives class renames. We rewrite ONLY the exact package
+        // literal; descriptor/authority/binder-interface strings (e.g. "…gms.chimera",
+        // "…gms.dynamite.descriptors.", "IDynamiteLoader") are intentionally left alone — the
+        // MicroG vendor APK registers those under the same authorities.
+        val dynamiteClasses = resolver.getDynamiteClasses()
+        if (dynamiteClasses.isEmpty()) {
+            System.err.println("ANCHOR DRIFT WARNING: dynamiteClasses resolved 0 classes - maps_dynamite package rewrite is INERT (check Chimera/Dynamite anchors)")
+        }
+        dynamiteClasses.forEach { classDef ->
+            val mutableClass = mutableClassDefBy(classDef)
+            val methodMap = classDef.methods.zip(mutableClass.methods).toMap()
+            classDef.methods.forEach { method ->
+                if (method.name == "<clinit>") return@forEach
+                val impl = method.implementation ?: return@forEach
+                val mutableMethod = methodMap[method] ?: return@forEach
+                var rewritten = 0
+                impl.instructions.forEachIndexed { index, instr ->
+                    val stringRef = (instr as? Instruction21c)?.reference as? StringReference ?: return@forEachIndexed
+                    if (stringRef.string == "com.google.android.gms") {
+                        mutableMethod.replaceInstruction(
+                            index,
+                            BuilderInstruction21c(
+                                Opcode.CONST_STRING,
+                                instr.registerA,
+                                ImmutableStringReference(VENDOR_GMS_PACKAGE),
+                            ),
+                        )
+                        rewritten++
+                    }
+                }
+                if (rewritten > 0) {
+                    println("Dynamite rewrite: $rewritten package literal(s) in ${classDef.type}->${method.name}")
+                }
+            }
+        }
+
         // ── Google Places API: ensure Places initialization works with re-signed APKs ──
         classDefByOrNull("Lcom/google/android/libraries/places/api/Places;")?.let { classDef ->
             mutableClassDefBy(classDef).methods

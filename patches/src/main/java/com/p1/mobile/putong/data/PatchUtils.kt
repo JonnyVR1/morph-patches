@@ -140,6 +140,9 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
     
     private val gmsTargetStrings = setOf(
         "com.google.android.gms",
+        "com.google.android.gms.chimera",
+        "com.google.android.chimera.container.DynamiteLoaderImpl",
+        "com.google.android.gms.dynamite.descriptors.",
         "X-Android-Cert",
         "X-Android-Package",
         "218526224262-usliqg20cepnb3ql98amgeum18v8uatv.apps.googleusercontent.com",
@@ -294,9 +297,10 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 themeUnlockCandidates.add(classDef to methodCallFull.toSet())
             }
 
-            // mockLocationFlag (nr5) carries only rex-encrypted strings, so it would be dropped
-            // by the anchor gate below. Resolve it from the unique isFromMockProvider call site
-            // before that gate (methodCallFull is already complete at this point).
+            // mockLocationFlag (Ll/ah2; in 7.5.6.1, nr5 in 7.5.4 — name reused by an unrelated
+            // class, so anchor on the call edge only) carries only rex-encrypted strings, so it
+            // would be dropped by the anchor gate below. Resolve it from the unique
+            // isFromMockProvider call site before that gate (methodCallFull is already complete).
             if ("mockLocationFlag" !in resolvedClasses &&
                 methodCallFull.contains("Landroid/location/Location;.isFromMockProvider")) {
                 resolvedClasses["mockLocationFlag"] = classDef
@@ -423,6 +427,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
             resolvePremium(foundStrings, foundFields, foundMethods, methodCallFull, 
                           methodCallSigs, methodCallFullSigs, methodNameRet, hasZUserMethod, isSettingsUi, classDef)
             resolveGms(foundStrings, classDef, classType)
+            resolveDynamite(foundStrings, methodCallFull, classDef)
             resolveLoveBuzz(foundFields, classDef)
             resolvePrivacy(foundStrings, classDef)
             resolveAds(foundStrings, classDef)
@@ -936,6 +941,32 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
             resolvedClasses[key] = classDef
         }
     }
+
+    // Dynamite/Chimera module loaders resolve maps_dynamite from the GMS *package*. On 7.5.4 the
+    // logic lived in the stably-named com.google.android.gms.dynamite.DynamiteModule (inside the
+    // resolveGms prefix whitelist, so its package literals got rewritten to the MicroG vendor
+    // package). On 7.5.6.1 it was obfuscated into Ll/* classes the prefix whitelist never
+    // collects — the literals kept pointing at the real Play Services package, module load failed,
+    // and maps rendered empty. This collector is rename-proof: it anchors on the loader's
+    // self-signature (exact package literal + chimera/dynamite marker strings + provider/context
+    // resolution calls), never on class names.
+    private fun resolveDynamite(foundStrings: Set<String>, methodCallFull: Set<String>, classDef: ClassDef) {
+        if (!foundStrings.contains("com.google.android.gms")) return
+        val hasChimeraMarker = foundStrings.any { s ->
+            s.contains("chimera", ignoreCase = true) || s.contains("dynamite", ignoreCase = true)
+        }
+        if (!hasChimeraMarker) return
+        val resolvesProviderOrContext = methodCallFull.any {
+            it.endsWith(".resolveContentProvider") || it.endsWith(".createPackageContext")
+        }
+        if (!resolvesProviderOrContext) return
+        val key = if ("dynamiteClasses" !in resolvedClasses) {
+            "dynamiteClasses"
+        } else {
+            "dynamiteClasses_${resolvedClasses.keys.count { it.startsWith("dynamiteClasses_") }}"
+        }
+        resolvedClasses[key] = classDef
+    }
     
     private fun resolveLoveBuzz(foundFields: Set<String>, classDef: ClassDef) {
         val hasLoveBuzzField = foundFields.any { it.startsWith("LoveBuzzData.") }
@@ -1309,6 +1340,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
     fun getPremiumClass(key: String): ClassDef? = resolvedClasses[key]
     fun getMiscClass(key: String): ClassDef? = resolvedClasses[key]
     fun getGmsClasses(): List<ClassDef> = resolvedClasses.filter { it.key.startsWith("gmsClasses") }.values.toList()
+    fun getDynamiteClasses(): List<ClassDef> = resolvedClasses.filter { it.key.startsWith("dynamiteClasses") }.values.toList()
     fun getLoveBuzzClasses(): List<ClassDef> = resolvedClasses.filter { it.key.startsWith("loveBuzzClasses") }.values.toList()
     fun getTypingIndicatorClasses(): List<ClassDef> = typingIndicatorClasses.toList()
     fun getTypingSinkClass(): ClassDef? = resolvedClasses["typingSink"]

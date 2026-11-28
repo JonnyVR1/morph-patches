@@ -100,7 +100,8 @@ val locationEnhancementPatch = bytecodePatch(
         }
 
         // 5c. Mock-location flag zero in momosec payload (POLICY EXCEPTION — user approved).
-        // nr5.c()V is the UNIQUE caller of Location.isFromMockProvider()Z. The ternary
+        // The UNIQUE caller of Location.isFromMockProvider()Z (Ll/ah2; in 7.5.6.1; was nr5 in
+        // 7.5.4) — resolved by call edge, not class name. The ternary
         // `isFromMockProvider() ? 1 : 0` compiles to a boolean→int passthrough:
         //   invoke-virtual isFromMockProvider; move-result vY; JSONObject.put(String,I)
         // Replace the 1-unit move-result with const/4 vY,0 (same unit count, no offset shift).
