@@ -434,6 +434,21 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["beatlesUpload"] = classDef
             }
 
+            // casualGameManager (Ll/p63; in 7.5.6.1, was uu7 in 7.5.4 — name reused by an
+            // unrelated live-push handler). The /intl-live-casualGameMenu string moved to the
+            // shared dispatcher c03 (case 25), so the old resolveAds co-location anchor is a
+            // silent no-op. Resolve pre-gate by the stable CasualGameButton field type + the
+            // static (Z)V fetch gate shape — only p63 carries both.
+            if ("casualGameManager" !in resolvedClasses &&
+                classDef.fields.any { it.type == "Lcom/p1/mobile/putong/core/casualgame/CasualGameButton;" } &&
+                classDef.methods.any {
+                    AccessFlags.STATIC.isSet(it.accessFlags) &&
+                        it.returnType == "V" &&
+                        it.parameterTypes == listOf("Z")
+                }) {
+                resolvedClasses["casualGameManager"] = classDef
+            }
+
             // Outgoing typing telemetry sink (7.5.6.1 l53): the interface default
             // x(String)V builds the LongLink MSG_TYPE_CHAT_TYPING frame — the ONLY sender.
             // Voiding it kills "typing..." egress without touching u2e.j0/g6m.R lifecycle
