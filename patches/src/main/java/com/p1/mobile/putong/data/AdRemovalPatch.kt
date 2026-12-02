@@ -114,6 +114,23 @@ private val CONVERSATION_PROMO_FILTER = """
     :morph_end
 """
 
+// Town Tales swipe deck card (Ll/aan;): this class is the exclusive IntlVipCard renderer — its
+// d() inflates R.layout.core_intl_vip_active_card, and b() fires analytics e_intl_vip_churnback
+// (a VIP churn-back promo). The specific "Town Tales" card is server-driven via Active.cardTitle,
+// which is NOT in local resources (verified by grep) so we can't match on the string. Since every
+// card bound through aan is a churn-back promo card (this is the class's only purpose), hide the
+// card view + return-void in b(View,int,VirtualCardType,FrameLayout)V. Setting visibility GONE
+// (View.GONE=8) rather than voiding the whole method leaves the deck slot occupied but invisible,
+// preserving swipe-stack ordering (the alternative tq3/uu3 case surgery to drop the card from the
+// list is pending per AGENTS §20 shared-dispatcher hazard).
+// aan.b regs=9: this=v4 (p0), view=v5 (p1), i=v6 (p2), cardType=v7 (p3), frame=v8 (p4). Guard
+// uses v0 (free) and reads p1 without clobbering — no renumbering, params stay put.
+private val TOWN_TALES_SWIPE_DECK = """
+    const/16 v0, 0x8
+    invoke-virtual {p1, v0}, Landroid/view/View;->setVisibility(I)V
+    return-void
+"""
+
 private val omsAdCardPipelineFingerprint = Fingerprint(
     filters = listOf(
         string("e_oms_180club"),
@@ -709,6 +726,28 @@ val adRemovalPatch = bytecodePatch(
         // which gates ONLY virtual cards (isVirtualCard) at method entry. The previous
         // check-cast-heuristic return-void here blocked ALL case-0 inserts (real user cards
         // too) and was removed.
+
+        // ── Town Tales swipe deck promo card (Ll/aan; = exclusive IntlVipCard renderer) ──
+        // Hide the card view + return-void at bind time; see comment above the smali block for
+        // rationale. Card slot stays in the stack (invisible) so swipe ordering is preserved.
+        // aan.b(View,int,VirtualCardType,FrameLayout)V regs=9 (this=v4/p0, view=v5/p1);
+        // guard writes only v0 (free local) and reads p1 (v5, <16 → safe 4-bit field).
+        classDefByOrNull("Ll/aan;")?.let { classDef ->
+            val bind = mutableClassDefBy(classDef).methods.firstOrNull { m ->
+                m.name == "b" &&
+                    m.returnType == "V" &&
+                    m.parameterTypes == listOf(
+                        "Landroid/view/View;",
+                        "I",
+                        "Lcom/p1/mobile/putong/core/data/VirtualCardType;",
+                        "Landroid/widget/FrameLayout;",
+                    )
+            }
+            if (bind != null) {
+                bind.preflightSmali(TOWN_TALES_SWIPE_DECK, 3)
+                bind.addInstructions(0, TOWN_TALES_SWIPE_DECK)
+            }
+        }
 
     }
 }
