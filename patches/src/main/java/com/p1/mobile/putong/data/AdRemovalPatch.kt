@@ -114,22 +114,34 @@ private val CONVERSATION_PROMO_FILTER = """
     :morph_end
 """
 
-// Town Tales swipe deck card (Ll/aan;): this class is the exclusive IntlVipCard renderer — its
-// d() inflates R.layout.core_intl_vip_active_card, and b() fires analytics e_intl_vip_churnback
-// (a VIP churn-back promo). The specific "Town Tales" card is server-driven via Active.cardTitle,
-// which is NOT in local resources (verified by grep) so we can't match on the string. Since every
-// card bound through aan is a churn-back promo card (this is the class's only purpose), hide the
-// card view + return-void in b(View,int,VirtualCardType,FrameLayout)V. Setting visibility GONE
-// (View.GONE=8) rather than voiding the whole method leaves the deck slot occupied but invisible,
-// preserving swipe-stack ordering (the alternative tq3/uu3 case surgery to drop the card from the
-// list is pending per AGENTS §20 shared-dispatcher hazard).
-// aan.b regs=9: this=v4 (p0), view=v5 (p1), i=v6 (p2), cardType=v7 (p3), frame=v8 (p4). Guard
-// uses v0 (free) and reads p1 without clobbering — no renumbering, params stay put.
+// Town Tales swipe deck card: the exclusive IntlVipCard renderer (verified: only class inflating
+// R.layout.core_intl_vip_active_card; other IntlVipCard refs in the tree are switch/dispatch cases,
+// not renderers) fires the unique product string "e_intl_vip_churnback" (grep-confirmed cardinality
+// 1 across the whole decompiled tree) which we use as the class anchor via intlVipCardRendererFingerprint
+// below — never hardcode the obfuscated class name (AGENTS Version-Agnostic Fingerprints + gotcha #18;
+// the previous hardcoded `Ll/aan;` lookup would silently no-op on the next obfuscation cycle). The
+// "Town Tales" cardTitle itself is server-supplied via Active.cardTitle (not in local resources), so
+// we can't string-match the individual card; suppressing the whole class is the correct fix since
+// every IntlVipCard is a churn-back promo by construction.
+// Kill the card in the bind method (View,int,VirtualCardType,FrameLayout)V: set the view GONE and
+// return-void. Slot stays in the swipe deck (invisible) so VSwipeStack ordering is preserved — the
+// tq3/uu3 case-surgery alternative to remove the card from the list is pending per AGENTS §20.
+// Bind method has regs=9 in 7.5.6.1: this=v4 (p0), view=v5 (p1), i=v6, cardType=v7, frame=v8. Guard
+// writes only v0 (free local) and reads p1 via a 4-bit-safe register (v5 < 16) — no renumbering.
 private val TOWN_TALES_SWIPE_DECK = """
     const/16 v0, 0x8
     invoke-virtual {p1, v0}, Landroid/view/View;->setVisibility(I)V
     return-void
 """
+
+// Class anchor for the IntlVipCard renderer. "e_intl_vip_churnback" appears ONLY in the exclusive
+// renderer (grep-verified in tantan-decompiled-7.5.6.1/sources/p002l/aan.java:82 and :111); it is a
+// stable analytics event name, immune to obfuscation-cycle renames of the class/method names.
+private val intlVipCardRendererFingerprint = Fingerprint(
+    filters = listOf(
+        string("e_intl_vip_churnback"),
+    )
+)
 
 private val omsAdCardPipelineFingerprint = Fingerprint(
     filters = listOf(
@@ -727,15 +739,19 @@ val adRemovalPatch = bytecodePatch(
         // check-cast-heuristic return-void here blocked ALL case-0 inserts (real user cards
         // too) and was removed.
 
-        // ── Town Tales swipe deck promo card (Ll/aan; = exclusive IntlVipCard renderer) ──
-        // Hide the card view + return-void at bind time; see comment above the smali block for
-        // rationale. Card slot stays in the stack (invisible) so swipe ordering is preserved.
-        // aan.b(View,int,VirtualCardType,FrameLayout)V regs=9 (this=v4/p0, view=v5/p1);
-        // guard writes only v0 (free local) and reads p1 (v5, <16 → safe 4-bit field).
-        classDefByOrNull("Ll/aan;")?.let { classDef ->
-            val bind = mutableClassDefBy(classDef).methods.firstOrNull { m ->
-                m.name == "b" &&
-                    m.returnType == "V" &&
+        // ── Town Tales swipe deck promo card (IntlVipCard renderer) ──
+        // Class resolved by stable string anchor "e_intl_vip_churnback" (fingerprint declared at top
+        // of this file) — NEVER by the obfuscated class name (AGENTS Version-Agnostic Fingerprints +
+        // gotcha #18; the previous `classDefByOrNull("Ll/aan;")` lookup would silently no-op on the
+        // next obfuscation cycle, reintroducing the card exactly like the uu7/ih9/ytb/zw3 name-reuse
+        // incidents). Bind method selected by SIGNATURE ONLY: the (View,int,VirtualCardType,
+        // FrameLayout)V tuple is unique on the renderer (verified against decompiled aan.java method
+        // list — no other method carries this shape). Dropping the `m.name == "b"` filter removes a
+        // second silent-failure surface if the interface method is renamed in a future cycle.
+        // Cardinality check mirrors the CONVERSATION_PROMO_FILTER pattern earlier in this patch.
+        intlVipCardRendererFingerprint.matchOrNull()?.classDef?.let { classDef ->
+            val candidates = mutableClassDefBy(classDef).methods.filter { m ->
+                m.returnType == "V" &&
                     m.parameterTypes == listOf(
                         "Landroid/view/View;",
                         "I",
@@ -743,7 +759,8 @@ val adRemovalPatch = bytecodePatch(
                         "Landroid/widget/FrameLayout;",
                     )
             }
-            if (bind != null) {
+            check(candidates.size == 1) { "IntlVipCard bind signature cardinality ${candidates.size}" }
+            candidates.forEach { bind ->
                 bind.preflightSmali(TOWN_TALES_SWIPE_DECK, 3)
                 bind.addInstructions(0, TOWN_TALES_SWIPE_DECK)
             }
