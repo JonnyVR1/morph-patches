@@ -68,6 +68,10 @@ private val CONVERSATION_PROMO_FILTER = """
     invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
     if-nez v0, :morph_build
+    const-string v0, "local_instant_chat_guide"
+    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :morph_build
     :morph_scan_next
     add-int/lit8 v3, v3, 0x1
     goto :morph_scan
@@ -91,6 +95,10 @@ private val CONVERSATION_PROMO_FILTER = """
     move-result v3
     if-nez v3, :morph_skip
     const-string v3, "fakeIntlReceiveLikeGuideSVip"
+    invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-nez v3, :morph_skip
+    const-string v3, "local_instant_chat_guide"
     invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v3
     if-nez v3, :morph_skip
@@ -597,20 +605,21 @@ val adRemovalPatch = bytecodePatch(
         // reads List.size() from the same register — rewriting p2 propagates. Resolve the
         // adapter type dynamically from the stable getConversationsAdapter() getter (never
         // hardcode the obfuscated adapter/setter names), then match the setter by signature
-        // (cardinality 1). Predicate: drop ONLY the two pure like-guide promo cells by EXACT
-        // convType — "fakeReceiveLikeGuideSVip" and "fakeIntlReceiveLikeGuideSVip" (replaced,
-        // not converted, when a real conversation arrives). KEEP fake_one_side /
-        // fake_one_side_no_match (REAL one-sided chats: PremiumUnlock forces isSVIP=true so
-        // the teaser gate is bypassed and they render as normal conversations) and
-        // intlSeeChatRequest (a functional chat-request entry once the privilege is unlocked).
-        // New-match placeholders use convType="default" (kept). Do NOT filter on isFake/fake_id_
-        // alone — the earlier startsWith("fake") drop emptied inboxes dominated by one-sided
-        // chats -> "It's quiet in here" empty state. r has 9 regs (this=v5, i=v6, p2=list=v7,
-        // z=v8): working regs v0-v4 ONLY, p2 shuttled via /from16 + /16, v5/v6/v8 preserved;
-        // the original prologue redefines v0-v4 before reading them (gotcha #9/#10). Two-pass:
-        // scan for any promo cell, then rebuild the ArrayList. NOTE: a prior single-pass/lazy
-        // rewrite (47d8117) used v5 as scratch — that CLOBBERS `this` (p0=v5) and crashed the
-        // messages tab on display; reverted. Do NOT reintroduce any v5+ scratch here.
+        // (cardinality 1). Predicate: drop ONLY the pure promo cells by EXACT convType —
+        // "fakeReceiveLikeGuideSVip", "fakeIntlReceiveLikeGuideSVip", and
+        // "local_instant_chat_guide" (the "smile/She'd like to chat with you" instant chat
+        // promo created by y93). KEEP fake_one_side / fake_one_side_no_match (REAL one-sided
+        // chats: PremiumUnlock forces isSVIP=true so the teaser gate is bypassed and they
+        // render as normal conversations) and intlSeeChatRequest (a functional chat-request
+        // entry once the privilege is unlocked). New-match placeholders use convType="default"
+        // (kept). Do NOT filter on isFake/fake_id_ alone — the earlier startsWith("fake")
+        // drop emptied inboxes dominated by one-sided chats -> "It's quiet in here" empty
+        // state. r has 9 regs (this=v5, i=v6, p2=list=v7, z=v8): working regs v0-v4 ONLY,
+        // p2 shuttled via /from16 + /16, v5/v6/v8 preserved; the original prologue redefines
+        // v0-v4 before reading them (gotcha #9/#10). Two-pass: scan for any promo cell, then
+        // rebuild the ArrayList. NOTE: a prior single-pass/lazy rewrite (47d8117) used v5 as
+        // scratch — that CLOBBERS `this` (p0=v5) and crashed the messages tab on display;
+        // reverted. Do NOT reintroduce any v5+ scratch here.
         classDefByOrNull("Lcom/p1/mobile/putong/core/newui/messages/ConversationsList;")?.let { classDef ->
             val adapterGetters = classDef.methods.filter {
                 it.name == "getConversationsAdapter" && it.parameterTypes.isEmpty()
@@ -623,7 +632,7 @@ val adRemovalPatch = bytecodePatch(
                 }
                 check(targets.size == 1) { "conversations adapter setter cardinality ${targets.size}" }
                 targets.forEach { method ->
-                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 49)
+                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 57)
                     method.addInstructions(0, CONVERSATION_PROMO_FILTER)
                 }
             }
