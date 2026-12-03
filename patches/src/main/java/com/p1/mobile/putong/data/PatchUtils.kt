@@ -169,7 +169,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         "/summarized-privileges?with=diamond", "intl_receive_like_guide_get", "receive_like_guide_get",
         "fake_conversation_surprise_gift_box", "fake_conversation_profile_like_enter",
         "fake_conversation_greeting", "conversation_feed_state", "meet_entrance",
-        "fake_conversation_local_instant_chat_conversation", "fake_conversation_anonymous_greeting",
+        "fake_conversation_local_instant_chat_conversation", "local_instant_chat_guide", "fake_conversation_anonymous_greeting",
         "fake_conversation_local_team_group_conversation", "fake_conversation_local_limited_trial_see_fold",
         "intlSeeChatRequest", "intl_chat_request_insert_users", "fake_conversation_oof_pick",
         "intl_sl_guide_config", "intl_good_c_bage_config", "e_intl_spotlight_activity_card",
@@ -685,7 +685,23 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         if ("meetEntranceBanner" !in resolvedClasses && "meet_entrance" in foundStrings && "w.0.V" in methodCallSigs) {
             resolvedClasses["meetEntranceBanner"] = classDef
         }
-        if ("instantChatGuide" !in resolvedClasses && "fake_conversation_local_instant_chat_conversation" in foundStrings && hasConvNew_) {
+        // instantChatGuide creator (y93): distinguish from deleter (h93) by checking for
+        // BOTH strings "fake_conversation_local_instant_chat_conversation" AND "local_instant_chat_guide"
+        // in the SAME class, plus iput-object to Conversation.convType field.
+        // The creator sets conversation.convType = "local_instant_chat_guide"; the deleter only queries it.
+        val classStrings = classDef.methods.flatMap { m -> 
+            m.implementation?.instructions?.filterIsInstance<ReferenceInstruction>()
+                ?.mapNotNull { (it.reference as? StringReference)?.string } ?: emptyList()
+        }.toSet()
+        if ("instantChatGuide" !in resolvedClasses && 
+            "fake_conversation_local_instant_chat_conversation" in classStrings && 
+            "local_instant_chat_guide" in classStrings &&
+            hasConvNew_ &&
+            classDef.methods.any { m -> m.implementation?.instructions?.any { instr ->
+                instr is ReferenceInstruction && (instr.reference as? FieldReference)?.let {
+                    it.definingClass == "Lcom/p1/mobile/putong/core/data/Conversation;" && it.name == "convType"
+                } == true
+            } == true }) {
             resolvedClasses["instantChatGuide"] = classDef
         }
         if ("mainUiFakeConv" !in resolvedClasses && "fake_conversation_anonymous_greeting" in foundStrings && hasConvNew_) {

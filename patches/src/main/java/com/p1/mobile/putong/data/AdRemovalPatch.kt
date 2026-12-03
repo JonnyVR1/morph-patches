@@ -649,6 +649,8 @@ val adRemovalPatch = bytecodePatch(
         // rebuild the ArrayList. NOTE: a prior single-pass/lazy rewrite (47d8117) used v5 as
         // scratch — that CLOBBERS `this` (p0=v5) and crashed the messages tab on display;
         // reverted. Do NOT reintroduce any v5+ scratch here.
+        // BACKUP: Also suppress at view-bind level (t03.c) for view type 45 (local_instant_chat_guide)
+        // in case the data-level filter is bypassed by database observer refreshes.
         classDefByOrNull("Lcom/p1/mobile/putong/core/newui/messages/ConversationsList;")?.let { classDef ->
             val adapterGetters = classDef.methods.filter {
                 it.name == "getConversationsAdapter" && it.parameterTypes.isEmpty()
@@ -664,6 +666,26 @@ val adRemovalPatch = bytecodePatch(
                     method.preflightSmali(CONVERSATION_PROMO_FILTER, 57)
                     method.addInstructions(0, CONVERSATION_PROMO_FILTER)
                 }
+            }
+        }
+
+        // Kill the "smile/She'd like to chat with you" instant chat guide promo at the source.
+        // The y93 synthetic lambda creates a local_instant_chat_guide conversation in its call() method's
+        // default case (b=1). Case 0 (b=0) updates messages — preserve it.
+        // Hardcoded class name for reliability — resolver was matching wrong class (h93 instead of y93).
+        classDefByOrNull("Ll/y93;")?.let { classDef ->
+            val callMethod = mutableClassDefBy(classDef).methods.firstOrNull { 
+                it.name == "call" && it.parameterTypes.isEmpty() && it.returnType == "V" 
+            }
+            if (callMethod != null) {
+                // Skip if b != 0 (kill default case which creates the promo conversation)
+                callMethod.addInstructions(0, """
+                    iget v0, p0, ${classDef.type}->b:I
+                    if-eqz v0, :morph_instant_chat_continue
+                    return-void
+                    :morph_instant_chat_continue
+                    nop
+                """)
             }
         }
 
