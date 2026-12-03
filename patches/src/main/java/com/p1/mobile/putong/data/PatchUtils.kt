@@ -78,6 +78,9 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
     private val typingIndicatorClasses = mutableListOf<ClassDef>()
     private val locationUploadGateCandidates = mutableListOf<ClassDef>()
     private val meTabPagerClasses = mutableListOf<ClassDef>()
+    // FloatingPopupBlocker: every class whose instructions call
+    // android.widget.PopupWindow->showAtLocation (framework descriptor — obfuscation-proof).
+    private val popupShowClasses = mutableListOf<ClassDef>()
 
     private val adsAnchorStrings = setOf(
         "ca-app-pub-6567608331519569/1891609663",
@@ -238,6 +241,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
     private val methodNameRet = mutableSetOf<String>()
 
     fun resolve() {
+        popupShowClasses.clear()
         context.classDefForEach { classDef ->
             val classType = classDef.type
             if (classType.startsWith("Landroid/") ||
@@ -412,6 +416,106 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                         )
                 }) {
                 resolvedClasses["seeTipsFunnel"] = classDef
+            }
+
+            // FloatingPopupBlocker collectors (Dec 2026). All anchors are stable strings,
+            // framework descriptors, or class SHAPE — never obfuscated names (gotcha #17).
+            // Pre-gate: none of these classes carry existing anchor lists' strings, so they
+            // must resolve before the anchor gate (gotcha #4).
+            // popQueue (Ll/zng;): the sgj/MagicBubble pop-queue display funnel — the ONLY class
+            // logging "realShowBubble" (cardinality 1). Its static (X)V/(X,Z)V enqueues gate
+            // EVERY bubble-family float (bcj see-anim, ioh inner-push, ivm/fvj/k3k/lad/log/
+            // s3i/fgf tips, match dialogs' bubbles).
+            if ("popQueue" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.sharedCachedInstructions().any { instr ->
+                        instr is ReferenceInstruction && instr.reference is StringReference &&
+                            (instr.reference as StringReference).string.startsWith("realShowBubble")
+                    }
+                }) {
+                resolvedClasses["popQueue"] = classDef
+            }
+
+            // growthPushRunner (Ll/c22;): renders the server-driven GrowthPushConfig "pop"/"tip"
+            // PopupWindow in case 1 of its shared run() dispatcher. String anchor is shared with
+            // x2d (an OnClickListener) — disambiguated by run()V + int case field (cardinality 1).
+            if ("growthPushRunner" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.sharedCachedInstructions().any { instr ->
+                        instr is ReferenceInstruction && instr.reference is StringReference &&
+                            (instr.reference as StringReference).string == "e_recall_match_big_confirm"
+                    }
+                } &&
+                classDef.methods.any {
+                    it.name == "run" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                        !AccessFlags.STATIC.isSet(it.accessFlags)
+                } &&
+                classDef.fields.any { it.type == "I" && !AccessFlags.STATIC.isSet(it.accessFlags) }) {
+                resolvedClasses["growthPushRunner"] = classDef
+            }
+
+            // matchedPopRunner (Ll/db0;): shows the 3800ms "matched" text float (zad PopupWindow)
+            // in case 11 of a shared dispatcher. Shape anchor: the unique OKHTTP failure callback
+            // d(int, IOException, byte[], Map) with STABLE parameter types (cardinality 1,
+            // verified) + run()V + int case field.
+            if ("matchedPopRunner" !in resolvedClasses &&
+                classDef.methods.any {
+                    it.name == "d" && it.returnType == "V" &&
+                        it.parameterTypes == listOf("I", "Ljava/io/IOException;", "[B", "Ljava/util/Map;")
+                } &&
+                classDef.methods.any {
+                    it.name == "run" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                        !AccessFlags.STATIC.isSet(it.accessFlags)
+                } &&
+                classDef.fields.any { it.type == "I" && !AccessFlags.STATIC.isSet(it.accessFlags) }) {
+                resolvedClasses["matchedPopRunner"] = classDef
+            }
+
+            // homeCoordinator (Ll/ddf;): the only class issuing "query-night-club-config"
+            // (cardinality 1). Owns the static d0(ddf, X)V that posts the 2500ms
+            // "person like you, swipe your card" float (core_female_like_banner_layout).
+            if ("homeCoordinator" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.sharedCachedInstructions().any { instr ->
+                        instr is ReferenceInstruction && instr.reference is StringReference &&
+                            (instr.reference as StringReference).string == "query-night-club-config"
+                    }
+                }) {
+                resolvedClasses["homeCoordinator"] = classDef
+            }
+
+            // matchFloatPoster (Ll/nr6;): the ONLY static void f(Act, User, int, boolean) with
+            // these STABLE parameter types (verified cardinality 1) — the sole poster of the
+            // j32 "X liked you" match-notification PopupWindow runner.
+            if ("matchFloatPoster" !in resolvedClasses &&
+                classDef.methods.any {
+                    AccessFlags.STATIC.isSet(it.accessFlags) &&
+                        it.returnType == "V" &&
+                        it.parameterTypes == listOf(
+                            "Lcom/p1/mobile/android/app/Act;",
+                            "Lcom/p1/mobile/putong/data/User;", "I", "Z",
+                        )
+                }) {
+                resolvedClasses["matchFloatPoster"] = classDef
+            }
+
+            // matchFloatRunner (Ll/hm2;): shows the online-match animation float in the DEFAULT
+            // branch of a 3-case Runnable (cases 0-2 launch the media picker — must stay).
+            // Shape: instance int + Act + User fields + run()V calling PopupWindow->showAtLocation.
+            if ("matchFloatRunner" !in resolvedClasses &&
+                methodCallFull.contains("Landroid/widget/PopupWindow;.showAtLocation") &&
+                classDef.methods.any {
+                    it.name == "run" && it.returnType == "V" && it.parameterTypes.isEmpty() &&
+                        !AccessFlags.STATIC.isSet(it.accessFlags)
+                } &&
+                classDef.fields.any { it.type == "I" && !AccessFlags.STATIC.isSet(it.accessFlags) } &&
+                classDef.fields.any { it.type == "Lcom/p1/mobile/android/app/Act;" } &&
+                classDef.fields.any { it.type == "Lcom/p1/mobile/putong/data/User;" }) {
+                resolvedClasses["matchFloatRunner"] = classDef
+            }
+
+            if (methodCallFull.contains("Landroid/widget/PopupWindow;.showAtLocation")) {
+                popupShowClasses.add(classDef)
             }
 
             if ((classDef.fields.any { it.type == NEW_PROFILE_PAGER_TYPE } ||
@@ -1462,6 +1566,8 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
     fun getMeTabPagerClasses(): List<ClassDef> = meTabPagerClasses.toList()
     fun getPrivacyClass(key: String): ClassDef? = resolvedClasses["privacy_$key"]
     fun getAdClass(key: String): ClassDef? = resolvedClasses[key]
+
+    fun getPopupShowClasses(): List<ClassDef> = popupShowClasses.toList()
     fun getClipboardInviteClasses(): List<ClassDef> = clipboardInviteClasses.toList()
     fun getMixedContentClasses(): List<ClassDef> = mixedContentClasses.toList()
     fun getLocationUploadGateCandidates(): List<ClassDef> = locationUploadGateCandidates.toList()
