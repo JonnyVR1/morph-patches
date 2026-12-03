@@ -114,6 +114,56 @@ private val CONVERSATION_PROMO_FILTER = """
     :morph_end
 """
 
+// Cell-level suppression for the "X / She'd like to chat with you" server chat-request promos
+// (convType=intlSeeChatRequest, e.g. "cindy lee"). A DATA-level drop in t03.r previously caused
+// "something went wrong" / "too many attempts" API errors (commit 4e91530037 revert) — the sync/
+// unread logic expects the entry, so the list membership must stay intact. Instead collapse the
+// ROW at bind time: t03.c(int type,int pos,View obj) binds type 0 = NewConversationItemView,
+// which is exactly what intlSeeChatRequest renders as (no dedicated view type in getItemViewType).
+// Guard runs at index 0 for type 0 ONLY (other types bind other layouts; ListView recycles per
+// type so a hidden view can only return to a type-0 bind): if the recycled row was hidden by us
+// (height==0 — normal rows bind with non-zero/wrap params) restore VISIBLE + WRAP_CONTENT, then
+// if convType=="intlSeeChatRequest" set GONE + height=0 and return-void. Row occupies no space;
+// tap can't reach the ConversationItemView:488 premium gate. Registers: c has regs=24, params
+// v19-v23 all single-word (gotcha #9/#19 compliant) — pN shuttled via move-object/from16 into
+// v1/v2, working regs v0-v3 only, all redefined by the original prologue [0]-[4] after fallthrough.
+private val CONVERSATION_CELL_HIDE = """
+    move/from16 v0, p1
+    if-nez v0, :morph_cell_done
+    move-object/from16 v1, p3
+    invoke-virtual {v1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+    move-result-object v2
+    if-eqz v2, :morph_cell_checkconv
+    iget v3, v2, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+    if-nez v3, :morph_cell_checkconv
+    const/4 v3, -0x2
+    iput v3, v2, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+    invoke-virtual {v1, v2}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup${'$'}LayoutParams;)V
+    const/4 v3, 0x0
+    invoke-virtual {v1, v3}, Landroid/view/View;->setVisibility(I)V
+    :morph_cell_checkconv
+    move-object/from16 v2, p4
+    if-eqz v2, :morph_cell_done
+    check-cast v2, Lcom/p1/mobile/putong/core/data/Conversation;
+    iget-object v2, v2, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
+    if-eqz v2, :morph_cell_done
+    const-string v3, "intlSeeChatRequest"
+    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :morph_cell_done
+    const/16 v2, 0x8
+    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    invoke-virtual {v1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+    move-result-object v2
+    if-eqz v2, :morph_cell_done
+    const/4 v3, 0x0
+    iput v3, v2, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+    invoke-virtual {v1, v2}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup${'$'}LayoutParams;)V
+    return-void
+    :morph_cell_done
+    nop
+"""
+
 // Town Tales swipe deck card: the exclusive IntlVipCard renderer (verified: only class inflating
 // R.layout.core_intl_vip_active_card; other IntlVipCard refs in the tree are switch/dispatch cases,
 // not renderers) fires the unique product string "e_intl_vip_churnback" (grep-confirmed cardinality
@@ -665,6 +715,18 @@ val adRemovalPatch = bytecodePatch(
                 targets.forEach { method ->
                     method.preflightSmali(CONVERSATION_PROMO_FILTER, 57)
                     method.addInstructions(0, CONVERSATION_PROMO_FILTER)
+                }
+                // Cell-level hide for intlSeeChatRequest promos (see CONVERSATION_CELL_HIDE for
+                // why data-level drop is unsafe here — commit 4e91530037 error history).
+                val bindTargets = mutableClassDefBy(adapterClass).methods.filter { method ->
+                    method.name == "c" &&
+                        method.parameterTypes == listOf("I", "I", "Landroid/view/View;", "Ljava/lang/Object;") &&
+                        method.returnType == "V"
+                }
+                check(bindTargets.size == 1) { "conversation bind cardinality ${bindTargets.size}" }
+                bindTargets.forEach { method ->
+                    method.preflightSmali(CONVERSATION_CELL_HIDE, 32)
+                    method.addInstructions(0, CONVERSATION_CELL_HIDE)
                 }
             }
         }
