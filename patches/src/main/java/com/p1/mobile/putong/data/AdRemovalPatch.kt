@@ -114,19 +114,27 @@ private val CONVERSATION_PROMO_FILTER = """
     :morph_end
 """
 
-// Cell-level suppression for the "X / She'd like to chat with you" server chat-request promos
-// (convType=intlSeeChatRequest, e.g. "cindy lee"). A DATA-level drop in t03.r previously caused
-// "something went wrong" / "too many attempts" API errors (commit 4e91530037 revert) — the sync/
-// unread logic expects the entry, so the list membership must stay intact. Instead collapse the
-// ROW at bind time: t03.c(int type,int pos,View obj) binds type 0 = NewConversationItemView,
-// which is exactly what intlSeeChatRequest renders as (no dedicated view type in getItemViewType).
-// Guard runs at index 0 for type 0 ONLY (other types bind other layouts; ListView recycles per
-// type so a hidden view can only return to a type-0 bind): if the recycled row was hidden by us
-// (height==0 — normal rows bind with non-zero/wrap params) restore VISIBLE + WRAP_CONTENT, then
-// if convType=="intlSeeChatRequest" set GONE + height=0 and return-void. Row occupies no space;
-// tap can't reach the ConversationItemView:488 premium gate. Registers: c has regs=24, params
-// v19-v23 all single-word (gotcha #9/#19 compliant) — pN shuttled via move-object/from16 into
-// v1/v2, working regs v0-v3 only, all redefined by the original prologue [0]-[4] after fallthrough.
+// Generic cell-level suppression for SERVER-DRIVEN promo rows in the messages tab. The display
+// names ("cindy lee", "smile", …) are server-supplied User.name values, so we never match on the
+// name — we key on the two stable, name-independent markers the app itself uses to define a promo
+// conversation:
+//   1) conversation.id STARTS_WITH "fake_conversation"  — the app's own universal fake/promo cell
+//      id convention (e03.java query filters NOT_STARTS_WITH("fake_conversation"), h93 cleanup,
+//      mc3 filters). Covers anonymous_greeting, oof_pick/enter, profile_featured, profile_like_enter,
+//      city_centre_enter, blindbox, surprise_gift_box, live_activities, fold/weaken, marriage,
+//      limited_trial_see_fold, team_group, local_instant_chat_conversation, etc. — survives a new
+//      server promo campaign as long as it keeps the fake_conversation id convention.
+//   2) convType == "intlSeeChatRequest" — the "She'd/He'd like to chat with you" server chat-request
+//      cell; its id is a REAL userId (if2.java:70), so the id-prefix rule can't catch it; it also
+//      has NO dedicated view type (renders as a normal type-0 item).
+// A DATA-level drop of intlSeeChatRequest in t03.r previously caused "something went wrong" /
+// "too many attempts" API errors (commit 4e91530037 revert) because sync/unread logic expects the
+// entry, so we suppress at the ROW bind instead: t03.c(int type,int pos,View obj) — type 0 only
+// (ListView recycles per type). If a recycled row was hidden by us (height==0) restore VISIBLE +
+// WRAP_CONTENT; if it matches a promo marker, set GONE + height=0 and return-void. Row occupies no
+// space and the tap can't reach the ConversationItemView:488 premium paywall gate. Registers: c
+// has regs=24, params v19-v23 single-word (gotcha #9/#19) — pN via move-object/from16 into v1/v2,
+// working regs v0-v3 only, all redefined by the original prologue [0]-[4] after the fallthrough nop.
 private val CONVERSATION_CELL_HIDE = """
     move/from16 v0, p1
     if-nez v0, :morph_cell_done
@@ -145,20 +153,28 @@ private val CONVERSATION_CELL_HIDE = """
     move-object/from16 v2, p4
     if-eqz v2, :morph_cell_done
     check-cast v2, Lcom/p1/mobile/putong/core/data/Conversation;
-    iget-object v2, v2, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
-    if-eqz v2, :morph_cell_done
+    iget-object v0, v2, Lcom/p1/mobile/putong/core/data/Conversation;->id:Ljava/lang/String;
+    if-eqz v0, :morph_cell_conv
+    const-string v3, "fake_conversation"
+    invoke-virtual {v0, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v3
+    if-nez v3, :morph_cell_hide
+    :morph_cell_conv
+    iget-object v0, v2, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
+    if-eqz v0, :morph_cell_done
     const-string v3, "intlSeeChatRequest"
-    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v2
-    if-eqz v2, :morph_cell_done
-    const/16 v2, 0x8
-    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V
+    invoke-virtual {v3, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-eqz v3, :morph_cell_done
+    :morph_cell_hide
+    const/16 v0, 0x8
+    invoke-virtual {v1, v0}, Landroid/view/View;->setVisibility(I)V
     invoke-virtual {v1}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
-    move-result-object v2
-    if-eqz v2, :morph_cell_done
+    move-result-object v0
+    if-eqz v0, :morph_cell_done
     const/4 v3, 0x0
-    iput v3, v2, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
-    invoke-virtual {v1, v2}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup${'$'}LayoutParams;)V
+    iput v3, v0, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+    invoke-virtual {v1, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup${'$'}LayoutParams;)V
     return-void
     :morph_cell_done
     nop
@@ -725,7 +741,7 @@ val adRemovalPatch = bytecodePatch(
                 }
                 check(bindTargets.size == 1) { "conversation bind cardinality ${bindTargets.size}" }
                 bindTargets.forEach { method ->
-                    method.preflightSmali(CONVERSATION_CELL_HIDE, 32)
+                    method.preflightSmali(CONVERSATION_CELL_HIDE, 38)
                     method.addInstructions(0, CONVERSATION_CELL_HIDE)
                 }
             }
