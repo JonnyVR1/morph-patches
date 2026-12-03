@@ -5,7 +5,7 @@ This repository contains patches and tools for the Tantan Android APK (internati
 
 **Target:** International version only. China-specific features (WeChat Pay, Alipay, QQ login, Huawei services) are dead code in the international APK and should NOT be patched.
 
-> **7.5.6.1 migration (Nov 2026):** the target was upgraded from 7.5.4 (2754010) to 7.5.6.1 (2756110). 7.5.4 is NO LONGER supported. 7.5.6.1 is a **mass-refactor release**, not ordinary obfuscation churn â€” see Â§20 for class renames, the `rx.c`â†’`Ll/vpf;` Observable obfuscation, the shared synthetic lambda-dispatcher hazard, and restored vs pending blocks. The signing certificate is UNCHANGED (SHA-256 `7c5d634câ€¦`), so GMS signature spoofing constants remain valid.
+> **7.5.6.1 migration (Nov 2026):** the target was upgraded from 7.5.4 (2754010) to 7.5.6.1 (2756110). 7.5.4 is NO LONGER supported. 7.5.6.1 is a **mass-refactor release**, not ordinary obfuscation churn — see §20 for class renames, the `rx.c`→`Ll/vpf;` Observable obfuscation, the shared synthetic lambda-dispatcher hazard, and restored vs pending blocks. The signing certificate is UNCHANGED (SHA-256 `7c5d634c…`), so GMS signature spoofing constants remain valid.
 
 ## Files
 - `patches/` - Individual bypass patch implementations
@@ -23,9 +23,9 @@ This repository contains patches and tools for the Tantan Android APK (internati
 # Build the patch bundle with DEX bytecode and metadata (RECOMMENDED)
 ./gradlew :patches:repackMppWithPatchList
 ```
-**Important:** Always use `:patches:repackMppWithPatchList` â€” it ensures the .mpp contains both `classes.dex` and `patches-list.json`. `:patches:buildAndroid`/`:patches:build` alone produces an incomplete .mpp.
+**Important:** Always use `:patches:repackMppWithPatchList` — it ensures the .mpp contains both `classes.dex` and `patches-list.json`. `:patches:buildAndroid`/`:patches:build` alone produces an incomplete .mpp.
 
-**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev2.mpp | grep -E "classes.dex|patches-list.json"` â€” should show both files.
+**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev2.mpp | grep -E "classes.dex|patches-list.json"` — should show both files.
 
 **Build-order trap:** `:patches:patchApk` depends on `jar`, which REGENERATES the .mpp as a plain class jar. Always run `:patches:repackMppWithPatchList` LAST (after `patchApk`), with `--rerun-tasks` if needed.
 
@@ -33,7 +33,7 @@ This repository contains patches and tools for the Tantan Android APK (internati
 ```bash
 ./gradlew :patches:patchApk
 ```
-Output: `tantan-premium-unlocked.apk` in repo root (~55 MB, signed, installable). **Do NOT call `ApkMerger.merge()` after `applyTo()`** â€” see Gotcha #2.
+Output: `tantan-premium-unlocked.apk` in repo root (~55 MB, signed, installable). **Do NOT call `ApkMerger.merge()` after `applyTo()`** — see Gotcha #2.
 
 ### Upload to GitHub Release
 **MANDATORY per release:** refresh `patches-bundle.json` `created_at` to current local time (`yyyy-MM-ddTHH:mm:ss`, no offset) and update `description`. Morph Manager flags stale `created_at` as outdated.
@@ -55,24 +55,24 @@ Expected .mpp size: ~880 KB (~40 KB means `buildAndroid` was not run).
 | Patch | Key Targets | Resolver Keys |
 |-------|-------------|---------------|
 | PremiumUnlock | Tier status, privilege gates, subscription validation, daily limits, ad removal, boost count, search filters, VIP badge, O-Diamond, purchase gate, swipe rate limit | `xma`, `u59`, `src0`, `sb90`, `n3b0`, `sja`, `pib`, `gra` |
-| PrivacyControls | `hide_me_from_nearby`, `visitor_hide_footprint`, `mysterious_mode`, `nearby_people` privileges | â€” |
+| PrivacyControls | `hide_me_from_nearby`, `visitor_hide_footprint`, `mysterious_mode`, `nearby_people` privileges | — |
 | Messaging | Message limits, pin chat, voice/video calls, typing indicator, visitor limits, conversation entry, buzz toggles, telepathy reply-length, voice 60s cap | `telepathyReplyLimit`, `voiceRecord`, `voiceRecordInner` |
 | AnalyticsDisable | FoxStatistics, Fox uploaders, OAID, GAID, OneID, GA4, FB auto-events, push tracking, xlog, Beatles/xlog, Firebase Sessions, AppsFlyer, CleverTap | `coreEventLogger`, `foxUploader`, `oaidHelper`, `ga4Collection`, `fbAutoEvents`, `pushTracker`, `xlogPull`, `beatles`, `xlogUploader` |
 | DialogCleanup | OMS gate, creator-level backstops, recall-match popup, UX questionnaire, post-swipe suggesters | `recallMatchPopup`, `uxQuestionnaire` |
-| GmsCompatibility | Signature spoofing via ContentProvider, Maps auth header injection, MicroG support, GMS availability bypass | â€” |
-| AdRemoval | Nav bar banners, native feed ads, live streaming ads, live square ads, Town Tales casual-game promo manager + swipe-deck `IntlVipCard`, conversation-list fake promo cells (incl. `local_instant_chat_guide`), home see_tips 2-line liked-you/online pill (sink-void), ALL floating promo popups (FloatingPopupBlocker: pop-queue, growth-push, matched float, open-app float, match-poster, match-anim) | `casualGameManager`, `seeTipsFunnel`, `popQueue`, `growthPushRunner`, `matchedPopRunner`, `homeCoordinator`, `matchFloatPoster`, `matchFloatRunner` |
+| GmsCompatibility | Signature spoofing via ContentProvider, Maps auth header injection, MicroG support, GMS availability bypass | — |
+| AdRemoval | Nav bar banners, native feed ads, live streaming ads, live square ads, Town Tales casual-game promo manager + swipe-deck `IntlVipCard`, conversation-list fake promo cells (incl. `local_instant_chat_guide`), home see_tips 2-line liked-you/online pill (sink-void), all floating promo popups (FloatingPopupBlocker, Dec 2026) | `casualGameManager`, `seeTipsFunnel`, `popQueue`, `growthPushRunner`, `matchedPopRunner`, `homeCoordinator`, `matchFloatPoster`, `matchFloatRunner` |
 | PrivacyEnhancement | Root/emulator detection bypass, ShuMeng SDK block, package enumeration prevention, screenshot warning, contacts upload block, clipboard invite reads, MK bridge app enumeration, WebView mixed-content hardening | `screenshotWarning`, `contactsSync`, `clipboardInvite`, `mkBridge` |
-| LocationEnhancement | Distance gate (500.0â†’1.0), GPS re-fetch throttle, mock-location flag zero | `mockLocationFlag` |
+| LocationEnhancement | Distance gate (500.0→1.0), GPS re-fetch throttle, mock-location flag zero | `mockLocationFlag` |
 | PushNotificationFilter | Single posting choke point (d9l.f), keep/block lists by intent | `pushPoster` |
 | ExperimentalUnlock (OPT-IN) | Voice-to-text flag, buzz prolong count, AI chat companion gate, fake-GPS blacklist | `buzzProlong` |
 | UiCleanup | Guides, banners, stickers, decorations, AI prompts, superlike upsell bubbles, 2-line likers-float banner ("X people liked you" / "X online"), see-anim avatar bubble | `superlikeBubble`, `likersFloatDispatcher` |
-| ABTestOverride | A/B bucket overrides via `q.t` (j0 map), single-scratch injection pattern | â€” |
-| RemoteConfigOverride | Config overrides via provider hooks (ngi k/c/i/h + pq2.e) | â€” |
+| ABTestOverride | A/B bucket overrides via `q.t` (j0 map), single-scratch injection pattern | — |
+| RemoteConfigOverride | Config overrides via provider hooks (ngi k/c/i/h + pq2.e) | — |
 
 **Note:** nullCheck() methods are NOT patched (see Gotcha #8). All tier overrides MUST use `isMe()` guards.
 
 ### Region Detection
-**Master Switch:** `IntlCountryCodeController.m29114k()` returns `TextUtils.equals("hms", "gms")` = **ALWAYS FALSE** in international APK â†’ all China-only code is dead.
+**Master Switch:** `IntlCountryCodeController.m29114k()` returns `TextUtils.equals("hms", "gms")` = **ALWAYS FALSE** in international APK → all China-only code is dead.
 
 **DO NOT PATCH:** WeChat Pay/Alipay/Huabei/JD Pay, WeChat/QQ login, Weibo sharing, Huawei push/services, `nightclub_config`, `LiveRegionTag.mainland`, Chinese locale features.
 
@@ -91,7 +91,7 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | `src0` | `string("recall_dlg_show")` + `string("reauto_duration")` + `string("reauto_product")` + `string("if_auto_order")` |
 | `th5` | `string("vas_commercial_card_right_slide_strategy")` |
 | `h6a` | `string("ttt_membership_price_diff")` |
-| `qgl0` | `string("æš‚æœªæ¿€æ´»é»‘é‡‘ä¼šå‘˜")` |
+| `qgl0` | `string("暂未激活黑金会员")` |
 | `pib` | `string("users/{userId}")` (server refresh) |
 | `n3b0` | `fieldAccess(likersLimit)` + `fieldAccess(boostLimits)` |
 | `sja` | `string("picks")` + `string("seeWhoLikedMe")` |
@@ -108,7 +108,7 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | `PlatinumPinChat` | `fieldAccess(expireTime)` |
 | `LoveBuzzData` | Consolidated single-pass: `fieldAccess(LoveBuzzData.remainingVoiceBuzz/TextBuzz/VideoBuzz/MemojiBuzz)` via `classDefForEach` pre-filter |
 | Typing indicator | `fieldAccess(KeepConnection.chatTypingOpen)` + `fieldAccess(KeepConnection.chatTypingInterval)` + `methodCall(interval)` |
-| FoxStatistics facade (`ofh0`) | `DefaultEnvironment.j()` call + â‰¥1 static-void method (resolver `coreEventLogger`) |
+| FoxStatistics facade (`ofh0`) | `DefaultEnvironment.j()` call + ≥1 static-void method (resolver `coreEventLogger`) |
 | Fox uploaders (`f970`/`g2f0`) | endpoint `report.tantanapp.com/v1/online/android` / `sc-report...` + static `(String,I)V` shape |
 | AppsFlyer | `string("dmfeSDkpVxP8m6Ys6yJCpn")` (dev key) |
 | CleverTap | `string("CleverTap SDK initialized with accountId")` |
@@ -116,10 +116,10 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | Facebook auto-events (`k50`) | `string("com.facebook.appevents.internal.ActivityLifecycleTracker")` |
 | Beatles APM | `string("com.tantanapp.beatles")` |
 | OAID helper (`z810`) | `string("miit_oaid")` (resolver `oaidHelper`) |
-| GAID (`AdvertisingIdClient`) | stable descriptor `getAdvertisingIdInfo(Context)` â†’ empty Info |
+| GAID (`AdvertisingIdClient`) | stable descriptor `getAdvertisingIdInfo(Context)` → empty Info |
 | OneID (`ui30`/`ls60`) | createid endpoint + `(J,*)V` shape; storage via callers of `ui30.e` |
-| GA4 collection (`iiu0`) | `string("firebase_analytics_collection_deactivated")` â†’ `Q()Z` true |
-| Ad-click substitution (`qm60`) | `string("ANDROIDID")` + `string("OAID")` + regex `\[(.*?)]` â†’ `F(String)` passthrough |
+| GA4 collection (`iiu0`) | `string("firebase_analytics_collection_deactivated")` → `Q()Z` true |
+| Ad-click substitution (`qm60`) | `string("ANDROIDID")` + `string("OAID")` + regex `\[(.*?)]` → `F(String)` passthrough |
 | Root detection (`jmd0`) | `string("/system/app/Superuser.apk")` + `string("/system/xbin/daemonsu")` |
 | Root detection (`mmd0`) | `string("/system/bin/cufsdosck")` + `string("/system/bin/conbb")` |
 | Emulator detection (`ert0`) | `string("ranchu")` + `string("generic")` + `string("emulator")` |
@@ -134,23 +134,23 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | LiveChatLimit | `fieldAccess(remaining)` + `fieldAccess(total)` |
 | ODiamondVisitorMessageGuideConfig | `fieldAccess(total_limit_daily)` + `fieldAccess(user_limit_daily)` |
 | PrologueConfig | `fieldAccess(enter_conv_limit)` + `fieldAccess(untalked_daily_show_count)` |
-| RemoteConfig | CamelCase stable â€” override `s()` (boolean), `y()`/`z()` (int), `A()`/`B()` (long), `F()` (string) for specific config keys |
+| RemoteConfig | CamelCase stable — override `s()` (boolean), `y()`/`z()` (int), `A()`/`B()` (long), `F()` (string) for specific config keys |
 | ItemMessageBase recall gate | stable CamelCase + `(Message,Z)Z` signature (cardinality 1) + class string `recall_config` |
 | Telepathy reply gate (`o3k0`) | `fieldAccess(TpTelepathyConv.replyLengthLimit)` + static `(TpTelepathyConv)Z` carrying that field |
 | Screenshot warning (`pnf0`) | `string("p_get_screenshoot_warning")` + static `()Z` shape |
 | Recall-match popup (`ih9`) | `string("p_recall_match_popup")` + `string("p_match_invitation_popup")` in ONE `(Act,GrowthPushConfig,*)V` method |
 | UX questionnaire (`ytb`) | `string("/experience-questionnaire?scene=")` in a `(QuestionnaireScene,QuestionnaireStrategy)Lrx/c;` method |
-| **Liked-you popups (7.5.6.1)** | `Ll/c9f;` gate `b(hu8)Z` (new-like notification, anchored on `p_new_like_notification_popup`); `Ll/ej7;` creator `a(hu8)Ljava/lang/Object;` default case (offline popup, case 3, anchored on `p_offline_popup` + `LikersDialogView`); `Ll/z6l;` gate `b(hu8)Z` (SVIP see-recover, anchored on `p_see_popup_expired_svip` + `SVipSeeRecoverDlg`) â€” all voided to suppress popups via relational anchoring (Gotcha #17 compliant) |
-| **FloatingPopupBlocker (Dec 2026)** | pop-queue `Ll/zng;` = ONLY class whose body has a const-string starting with `realShowBubble` (it is CONCATENATED — `"realShowBubble realshow "` — exact-equality match silently misses); growth-push dispatcher `Ll/c22;` = string `e_recall_match_big_confirm` (also lives in x2d OnClickListener — disambiguate by `run()V` + instance int field); matched-float dispatcher `Ll/db0;` = unique STABLE-TYPE method `d(I,Ljava/io/IOException;,[B,Ljava/util/Map;)V` + run()V + int field; home coordinator `Ll/ddf;` = string `query-night-club-config` (cardinality 1) → void its static `d0(this,X)V`, located by the const-wide **2500** literal (never by method name); match poster `Ll/nr6;` = unique static `f(Act,User,I,Z)V` (cardinality 1) → return-void; match-anim `Ll/hm2;` = int + Act + User instance fields + showAtLocation call → `if-lt v0,v1,:skip` guard at case>=3 (KEEP media-picker cases 0-2). Generic sweep: collect every class calling `Landroid/widget/PopupWindow;->showAtLocation` (framework descriptor — obfuscation-proof), void dedicated `run()` posters only: skip switch dispatchers, coroutines (has invokeSuspend/resumeWith), Lcom//Lkotlin//Lads_ packages. Functional hosts skipped by construction: AppCompat submenu runner t80 (switch), IME `onWindowFocusChanged` hosts, jsa keyboard popup (b()V), live pushers (c()V), or6 match celebration (switch), click tooltips. |
+| **Liked-you popups (7.5.6.1)** | `Ll/c9f;` gate `b(hu8)Z` (new-like notification, anchored on `p_new_like_notification_popup`); `Ll/ej7;` creator `a(hu8)Ljava/lang/Object;` default case (offline popup, case 3, anchored on `p_offline_popup` + `LikersDialogView`); `Ll/z6l;` gate `b(hu8)Z` (SVIP see-recover, anchored on `p_see_popup_expired_svip` + `SVipSeeRecoverDlg`) — all voided to suppress popups via relational anchoring (Gotcha #17 compliant) |
+| **FloatingPopupBlocker (Dec 2026)** | pop-queue `Ll/zng;` = ONLY class with a body const-string STARTING `realShowBubble` (literal is CONCATENATED `"realShowBubble realshow "` — exact-equality silently misses); growth-push dispatcher `Ll/c22;` = string `e_recall_match_big_confirm` (also in x2d OnClickListener — disambiguate via `run()V` + instance int field); matched-float dispatcher `Ll/db0;` = unique STABLE-TYPE method `d(I,Ljava/io/IOException;,[B,Ljava/util/Map;)V` + run()V + int field (its case 11 shows the zad float); home coordinator `Ll/ddf;` = string `query-night-club-config` (cardinality 1) → void static `d0(this,X)V` found via const-wide **2500** literal (never by name); match poster `Ll/nr6;` = unique static `f(Act,User,I,Z)V` (cardinality 1); match-anim `Ll/hm2;` = int+Act+User instance fields + showAtLocation call → `if-lt v0,v1,:skip` guard case>=3 (KEEP media-picker cases 0-2). Generic sweep: all classes calling `Landroid/widget/PopupWindow;->showAtLocation` (framework descriptor — obfuscation-proof); void `run()` ONLY when the body has no switch AND the class has no invokeSuspend/resumeWith (coroutine) AND type is Ll/-or-short-obfuscated (AppCompat submenu t80, IME `onWindowFocusChanged` hosts, jsa keyboard, live pushers, or6 match celebration stay functional). PITFALLS hit during build: `Opcode` has `getName()` returning the LOWERCASE dex mnemonic — `.name.startsWith("PACKED_SWITCH")` never matches, compare enum constants; Morphe MutableMethod exposes NO `registerCount` — read `implementation?.registerCount` from the ORIGINAL iface.Method; `preflightSmali(smali, N)`'s N = expected compiled instruction count, NOT registers |
 | Push poster (`c0j0`) | `string("bundle_from_notification")` + static `(PushMessage,PendingIntent,Intent,Action,Action)V` shape |
-| Buzz prolong (`i4x`) | `string("buzzProlong")` in a `()I` method (INLINED constant â€” gotcha #18, not fieldAccess) |
+| Buzz prolong (`i4x`) | `string("buzzProlong")` in a `()I` method (INLINED constant — gotcha #18, not fieldAccess) |
 | Mock-location flag (`nr5`) | UNIQUE `methodCall(Location.isFromMockProvider()Z)`; resolved pre-gate |
 | Location upload gate | stable `core/api/c` `(Location)V` + `location/a.f(DDDDDD)D` call + `const-wide 500.0` |
 | GPS throttle / fake-GPS blacklist | stable `location/a` `(J,Z)V`+`currentTimeMillis` / `(Location)Z`+`const-wide 30.0`+`104.0` |
-| Voice-to-text flag | `ItemMessageBase` method w/ `e_chat_message_convert_to_text_hold_press_button` â†’ `invokeinterface ()Z` names â†’ const-false default in `CoreBusinessServiceIml.interfaces` |
+| Voice-to-text flag | `ItemMessageBase` method w/ `e_chat_message_convert_to_text_hold_press_button` → `invokeinterface ()Z` names → const-false default in `CoreBusinessServiceIml.interfaces` |
 | AI companion gate | reuse `xma` resolver; `string("aiChatCompanion")` in a public static `()Z` |
 | Contacts sync (`zf6`) | `string("checkContacts")` + `string("contacts_new")` + `()Z` carrying READ_CONTACTS |
-| Clipboard invite (`eev`/`zq4`) | regex `tantan:.*é‚€è¯·ç ï¼š[A-Z|1-9]{4,}` in a `()String` method; MULTI-CLASS collector |
+| Clipboard invite (`eev`/`zq4`) | regex `tantan:.*邀请码：[A-Z|1-9]{4,}` in a `()String` method; MULTI-CLASS collector |
 | MK bridge (`zv3`) | `string("checkAppInstalled")` + `(JSONObject)V` shape (`pkg_android` is in inner `zv3$c`) |
 | Push tracker (`rtc0`) | `string("https://client-monitor.tantanapp.com/push?")` + static `(PushTrackData)V` |
 | Xlog pull handler (`u53$d`) | inlined `string("xlog.upload")` + `(String,String,PushMessage,PushTrackData)Z` shape |
@@ -159,11 +159,11 @@ Patches MUST survive obfuscation churn. **Never match obfuscated names like `Lp0
 | Mixed-content WebViews | ALL `WebSettings.setMixedContentMode` callers collected pre-gate; const-0 feeds forced to 1 |
 | Beatles facade (`h53`) | `string("[init] context of init() is null, check it.")` + 5-param static install shape |
 | Xlog uploader (`luw`) | `string("marsxlog")` + instance `(Date,String,J,*)V` shape |
-| Town Tales manager (`uu7` in 7.5.4 â†’ `Ll/p63;` in 7.5.6.1) | pre-gate shape: `fieldAccess(CasualGameButton)` + static `(Z)V` method (7.5.4 anchor was `string("/intl-live-casualGameMenu")` co-located with static `(Z)V` â€” string moved to shared dispatcher `c03` case 25 in 7.5.6.1; the name `uu7` was REUSED for an unrelated live-push handler, so the old class lookup silently no-ops) |
+| Town Tales manager (`uu7` in 7.5.4 → `Ll/p63;` in 7.5.6.1) | pre-gate shape: `fieldAccess(CasualGameButton)` + static `(Z)V` method (7.5.4 anchor was `string("/intl-live-casualGameMenu")` co-located with static `(Z)V` — string moved to shared dispatcher `c03` case 25 in 7.5.6.1; the name `uu7` was REUSED for an unrelated live-push handler, so the old class lookup silently no-ops) |
 | Town Tales swipe-deck card renderer (`Ll/aan;` in 7.5.6.1) | `string("e_intl_vip_churnback")` (grep-verified cardinality 1; analytics event = stable, obfuscation-immune). Kill in bind method `(View,int,VirtualCardType,FrameLayout)V` (unique signature on the class; do NOT gate by obfuscated method name). `view.setVisibility(GONE) + return-void`. **Do NOT patch the constructor**: reading `this.b` at index 0 always returns null (field assigned at instr[4]); constructor writes at index 0 are overwritten. See Gotcha #13b. |
-| 2-line likers-float banner dispatcher (`Ll/kbf;` in 7.5.6.1; 7.5.4 standalone static `O3` method GONE) | shape: instance `call(Ljava/lang/Object;)Ljava/lang/Object;` reading BOTH `CoreLikers$LikersTriggerBy.home_total_liker_float` AND `home_new_liker_float` enum `sget-object` field refs (cardinality 1). Inject case-level guard `if(this.b == 28) return Boolean.valueOf(false)` at index 0 â€” NEVER prepend-void the shared dispatcher (Gotcha #20: breaks other cases; `new kbf(28)` wired at `ddf:3596`). **Dec 2026 correction: this guard alone does NOT hide the pill** â€” see see_tips pill row. |
-| **see_tips 2-line pill ("X people liked you" / "X people are online")** | relational call-edge (no obfuscated names): resolve `Ll/wdf;` as the ONLY class declaring fields of BOTH stable types `ProfileCardStackOpt` AND `HomeViewUSLayout`; its unique `f0(String,String,String,I,I,Figure,D,*)V`; from that method body the sole void callee whose parameterTypes contain `Lcom/p1/mobile/putong/core/data/Figure;` outside wdf = pill sink `Ll/naf;->g0(CharSequence,String,Figure,String,D,ul)V` (regs=36 â†’ ZERO-register `return-void` only, gotcha #9) â†’ void at index 0. g0 is the ONLY code that flips the pill VISIBLE (see_tips VLinear defaults gone in `new_main.xml`; holder `Ll/saf;`; `saf.f/h/i` only touch bottom-bar badges). TWO feeds reach it: kbf(28)-guarded bcj branch (ddf:3596) AND yk9(25) RAW `CoreLikers.Q()` bypass (ddf:3541 â†’ tcf(5)=ddf.L0 count-gate with NO trigger check â†’ zcf(11)=ddf.V) â€” stream-level kills can't cover it; line 2 is server `FigureMessage.template` text. In `AdRemovalPatch.kt` (`seeTipsFunnel` resolver key). |
-| See-anim avatar bubble (`upf0` in 7.5.4 â†’ `Ll/bcj;` in 7.5.6.1) | CamelCase stable name in 7.5.4 became obfuscated in 7.5.6.1; method `B()I` â†’ `o()I` (returns display duration ms â€” force `const/4 v0, 0x0; return v0` to suppress). Hardcoded `classDefByOrNull("Ll/upf0;")` was a silent no-op in 7.5.6.1. |
+| 2-line likers-float banner dispatcher (`Ll/kbf;` in 7.5.6.1; 7.5.4 standalone static `O3` method GONE) | shape: instance `call(Ljava/lang/Object;)Ljava/lang/Object;` reading BOTH `CoreLikers$LikersTriggerBy.home_total_liker_float` AND `home_new_liker_float` enum `sget-object` field refs (cardinality 1). Inject case-level guard `if(this.b == 28) return Boolean.valueOf(false)` at index 0 — NEVER prepend-void the shared dispatcher (Gotcha #20: breaks other cases; `new kbf(28)` wired at `ddf:3596`). **Dec 2026 correction: this guard alone does NOT hide the pill** — see see_tips pill row. |
+| **see_tips 2-line pill ("X people liked you" / "X people are online")** | relational call-edge (no obfuscated names): resolve `Ll/wdf;` as the ONLY class declaring fields of BOTH stable types `ProfileCardStackOpt` AND `HomeViewUSLayout`; its unique `f0(String,String,String,I,I,Figure,D,*)V`; from that method body the sole void callee whose parameterTypes contain `Lcom/p1/mobile/putong/core/data/Figure;` outside wdf = pill sink `Ll/naf;->g0(CharSequence,String,Figure,String,D,ul)V` (regs=36 → ZERO-register `return-void` only, gotcha #9) → void at index 0. g0 is the ONLY code that flips the pill VISIBLE (see_tips VLinear defaults gone in `new_main.xml`; holder `Ll/saf;`; `saf.f/h/i` only touch bottom-bar badges). TWO feeds reach it: kbf(28)-guarded bcj branch (ddf:3596) AND yk9(25) RAW `CoreLikers.Q()` bypass (ddf:3541 → tcf(5)=ddf.L0 count-gate with NO trigger check → zcf(11)=ddf.V) — stream-level kills can't cover it; line 2 is server `FigureMessage.template` text. In `AdRemovalPatch.kt` (`seeTipsFunnel` resolver key). |
+| See-anim avatar bubble (`upf0` in 7.5.4 → `Ll/bcj;` in 7.5.6.1) | CamelCase stable name in 7.5.4 became obfuscated in 7.5.6.1; method `B()I` → `o()I` (returns display duration ms — force `const/4 v0, 0x0; return v0` to suppress). Hardcoded `classDefByOrNull("Ll/upf0;")` was a silent no-op in 7.5.6.1. |
 
 For byte-identical overloaded methods, fingerprint as one cluster. Use **bounded** `matchAll(classDef, expectedRange)` to assert expected cardinalities.
 
@@ -171,18 +171,18 @@ For byte-identical overloaded methods, fingerprint as one cluster. Use **bounded
 
 Critical behaviors of Morphe v2.4.0 + plugin v2.1.0.
 
-### 1. Fingerprint caching â€” never resolve inside `classDefForEach`
-`matchOrNull(classDef)` caches per classDef per instance; inside a loop it returns the first cached result every iteration. **Fix:** 2-pass structure â€” Pass 1 iterates stable CamelCase classes only; Pass 2 resolves obfuscated fingerprints once at top-level.
+### 1. Fingerprint caching — never resolve inside `classDefForEach`
+`matchOrNull(classDef)` caches per classDef per instance; inside a loop it returns the first cached result every iteration. **Fix:** 2-pass structure — Pass 1 iterates stable CamelCase classes only; Pass 2 resolves obfuscated fingerprints once at top-level.
 
-### 1b. `matchOrNull(method)` cache â€” same trap at method granularity
+### 1b. `matchOrNull(method)` cache — same trap at method granularity
 First call caches; subsequent calls return the cached Match for different methods. **Fix:** once narrowed by class descriptor, skip the fingerprint and patch methods directly via `mutableClassDefBy(classDef).methods.filter { ... }.forEach { it.addInstructions(0, ...) }`.
 
 ### 2. `ApkMerger` is for App Bundles, not standalone APKs
 `ApkMerger.merge()` filters by `.apk` extension and throws on standalone APKs. `PatcherResult.applyTo(apkFile)` already produces a valid patched APK in-place. Just sign after that.
 
 ### 3. jadx naming traps
-- jadx renames `com.p1` â†’ `com.p335p1`. **Always use real `com/p1/mobile/putong/...` descriptors.**
-- jadx renames `Ll/<obf>;` â†’ `Lp001l/<obf>;`. **Real DEX descriptors are `Ll/<obf>;`. Never use `p001l`.**
+- jadx renames `com.p1` → `com.p335p1`. **Always use real `com/p1/mobile/putong/...` descriptors.**
+- jadx renames `Ll/<obf>;` → `Lp001l/<obf>;`. **Real DEX descriptors are `Ll/<obf>;`. Never use `p001l`.**
 
 ### 4. Class fingerprints resolve at the patcher-class level
 `classFingerprint = parentFingerprint { ... }` must be a top-level `val`, not inside a function.
@@ -197,48 +197,48 @@ First call caches; subsequent calls return the cached Match for different method
 Before adding a patch, check if another patchset already covers the same class/method. Common overlaps: ad removal, root detection, package enumeration, dialog suppression.
 
 ### 8. Never patch nullCheck() methods
-`nullCheck()` methods cause `VerifyError` when patched â€” no expected register allocation; prepending breaks jump targets. **Fix:** Remove all nullCheck() patches; patch the calling code instead.
+`nullCheck()` methods cause `VerifyError` when patched — no expected register allocation; prepending breaks jump targets. **Fix:** Remove all nullCheck() patches; patch the calling code instead.
 
 ### 9. Injected smali: high parameter registers are SILENTLY DROPPED
-4-bit register fields (`invoke-* {vN}`, `iget/iput` destination) only accept v0â€“v15. `pN` maps to high numbers in methods with many registers; Morphe silently drops the instruction â†’ VerifyError at runtime.
+4-bit register fields (`invoke-* {vN}`, `iget/iput` destination) only accept v0–v15. `pN` maps to high numbers in methods with many registers; Morphe silently drops the instruction → VerifyError at runtime.
 
 **Fix:** shuttle `pN` into a low register first:
 ```smali
 move-object/from16 v0, p2          # object param
 iget-object v0, v0, Ll/ii70;->b:Ljava/lang/Object;
-invoke-virtual {v0}, ...           # v0 is low â†’ OK
+invoke-virtual {v0}, ...           # v0 is low → OK
 ```
 - Internal labels only resolve at index 0. Always inject at index 0.
 - Methods with `registerCount == paramCount` have NO free scratch registers. Save/restore clobbered params from fields.
 - **Verify:** disassemble target method in patched APK with `tools\inspect.bat`.
 
-### 10. Messages list cells â€” filter at the data level, not the view
-`ConversationItemView.x0` is only dispatched for type-13 header cells â€” injecting GONE there is dead code for normal rows. **Fix:** filter display data at `ConversationsList.O2(List, Z)List`. Drop ONLY `fakeReceiveLikeGuideSVip` and `fakeIntlReceiveChatRequest` by EXACT convType. KEEP `fake_one_side`/`fake_one_side_no_match` and `intlSeeChatRequest`. Do NOT filter on `isFake`/`fake_id_` alone or `startsWith("fake")`.
+### 10. Messages list cells — filter at the data level, not the view
+`ConversationItemView.x0` is only dispatched for type-13 header cells — injecting GONE there is dead code for normal rows. **Fix:** filter display data at `ConversationsList.O2(List, Z)List`. Drop ONLY `fakeReceiveLikeGuideSVip` and `fakeIntlReceiveChatRequest` by EXACT convType. KEEP `fake_one_side`/`fake_one_side_no_match` and `intlSeeChatRequest`. Do NOT filter on `isFake`/`fake_id_` alone or `startsWith("fake")`.
 
-### 11. Swipe-tab promo popups â€” patch the dialog CREATOR, not the content view
+### 11. Swipe-tab promo popups — patch the dialog CREATOR, not the content view
 Likers promo dialogs built by static void methods in one obfuscated class. **Fix:** patch creators to `return-void` (match by popup-key string literal, static+void filter). Patching only the content view leaves an empty dialog frame. OMS `M()` gate alone fails in `__control` AB bucket which bypasses it.
 
-### 12. Swipe-deck promo CARDS â€” filter at the consumer, not just insert points
-Insert-point filters leak cards from the server-loaded list. **Fix:** consumer-side filter at `home/c.y(List)List` â€” the FINAL deck render transform. Rebuild list dropping `UserInfo.isVirtualCard()`. Register trap: only 5 registers â€” save/restore `this` and shuttle params.
+### 12. Swipe-deck promo CARDS — filter at the consumer, not just insert points
+Insert-point filters leak cards from the server-loaded list. **Fix:** consumer-side filter at `home/c.y(List)List` — the FINAL deck render transform. Rebuild list dropping `UserInfo.isVirtualCard()`. Register trap: only 5 registers — save/restore `this` and shuttle params.
 
-### 13. Top-of-swipe-screen likers-float banner â€” kill the `O3` filter
-Banner pipeline: `CoreLikers.P6()` â†’ `filter(O3)` â†’ banner view. **7.5.4 fix:** force `O3` (static, returns boxed `Boolean`) to `Boolean.FALSE`. Fingerprint traps: enum constants are `sget-object` FIELD accesses (use `fieldAccess(name=...)`); `O3`/`J7`/`K7` return boxed `Ljava/lang/Boolean;` â€” select by `AccessFlags.STATIC` + `returnType=="Ljava/lang/Boolean;"`.
+### 13. Top-of-swipe-screen likers-float banner — kill the `O3` filter
+Banner pipeline: `CoreLikers.P6()` → `filter(O3)` → banner view. **7.5.4 fix:** force `O3` (static, returns boxed `Boolean`) to `Boolean.FALSE`. Fingerprint traps: enum constants are `sget-object` FIELD accesses (use `fieldAccess(name=...)`); `O3`/`J7`/`K7` return boxed `Ljava/lang/Boolean;` — select by `AccessFlags.STATIC` + `returnType=="Ljava/lang/Boolean;"`.
 
-**7.5.6.1 reality:** the standalone `O3` static method no longer exists. The predicate was folded into the SHARED `Ll/kbf;` lambda dispatcher as `call(Object)Object` packed-switch case 28 (`new kbf(28)` wired at `ddf:3596` on `CoreLikers.Q().filter(...)`). **Do NOT prepend-void the dispatcher** (Gotcha #20: breaks all other cases). **Fix:** resolve `kbf` by method+enum-field shape (instance `call(Object)Object` whose body carries `sget-object` refs to BOTH `home_total_liker_float` AND `home_new_liker_float`), inject a case-level guard at index 0: `iget v0,p0,this.b; const/16 v1,28; if-ne v0,v1, :fallthrough; return Boolean.valueOf(false); :fallthrough; nop`. All other cases fall through to the untouched original switch. See `UiCleanupPatch.kt` block starting `resolver.getUiCleanupClass("likersFloatDispatcher")`. **Dec 2026 correction:** the case-28 guard was verified encoded correctly (kbf.call regs=7, `iget v0,v5` 4-bit safe) yet the pill PERSISTED â€” the two-line see_tips pill has a SECOND filterless feed (`yk9(25)` raw `CoreLikers.Q()` at `ddf:3541` â†’ `ddf.L0` count-gate without trigger check â†’ `ddf.V` â†’ `wdf.f0` â†’ `Ll/naf;->g0`). The only generic kill is the SINK: void `naf.g0` (see Version-Agnostic Fingerprints see_tips row; implemented in `AdRemovalPatch.kt` via `seeTipsFunnel` call-edge navigation).
+**7.5.6.1 reality:** the standalone `O3` static method no longer exists. The predicate was folded into the SHARED `Ll/kbf;` lambda dispatcher as `call(Object)Object` packed-switch case 28 (`new kbf(28)` wired at `ddf:3596` on `CoreLikers.Q().filter(...)`). **Do NOT prepend-void the dispatcher** (Gotcha #20: breaks all other cases). **Fix:** resolve `kbf` by method+enum-field shape (instance `call(Object)Object` whose body carries `sget-object` refs to BOTH `home_total_liker_float` AND `home_new_liker_float`), inject a case-level guard at index 0: `iget v0,p0,this.b; const/16 v1,28; if-ne v0,v1, :fallthrough; return Boolean.valueOf(false); :fallthrough; nop`. All other cases fall through to the untouched original switch. See `UiCleanupPatch.kt` block starting `resolver.getUiCleanupClass("likersFloatDispatcher")`. **Dec 2026 correction:** the case-28 guard was verified encoded correctly (kbf.call regs=7, `iget v0,v5` 4-bit safe) yet the pill PERSISTED — the two-line see_tips pill has a SECOND filterless feed (`yk9(25)` raw `CoreLikers.Q()` at `ddf:3541` → `ddf.L0` count-gate without trigger check → `ddf.V` → `wdf.f0` → `Ll/naf;->g0`). The only generic kill is the SINK: void `naf.g0` (see Version-Agnostic Fingerprints see_tips row; implemented in `AdRemovalPatch.kt` via `seeTipsFunnel` call-edge navigation).
 
 ### 13b. Reading an instance field at index 0 of `<init>` is a SILENT NO-OP
-Prepending a `this.<field>` gate to a constructor is always wrong: the field is null until its `iput-object pN, p0, X->field:...` runs (typically AFTER `invoke-direct {p0}, Ljava/lang/Object;-><init>()V`). Worse: even if the guard fired and null'd the field, the constructor body immediately reassigns it, undoing the write. Real-world case: Town Tales card (`Ll/aan;`) constructor-patch silently no-op'd because `this.b` (the `Active`) is only set at instr[4]; the DEX-verify pass on the constructor looked fine (patch present) but had no effect on the rendered card. **Fix:** patch a NON-consumer method â€” the bind/use site â€” or inject AFTER the specific `iput-object` by iterating the constructor body. When a class has a single bind/render method (e.g., `Ll/aan;->b(View,int,VirtualCardType,FrameLayout)V`), use view-level suppression (`setVisibility(GONE) + return-void`) rather than field mutation.
+Prepending a `this.<field>` gate to a constructor is always wrong: the field is null until its `iput-object pN, p0, X->field:...` runs (typically AFTER `invoke-direct {p0}, Ljava/lang/Object;-><init>()V`). Worse: even if the guard fired and null'd the field, the constructor body immediately reassigns it, undoing the write. Real-world case: Town Tales card (`Ll/aan;`) constructor-patch silently no-op'd because `this.b` (the `Active`) is only set at instr[4]; the DEX-verify pass on the constructor looked fine (patch present) but had no effect on the rendered card. **Fix:** patch a NON-consumer method — the bind/use site — or inject AFTER the specific `iput-object` by iterating the constructor body. When a class has a single bind/render method (e.g., `Ll/aan;->b(View,int,VirtualCardType,FrameLayout)V`), use view-level suppression (`setVisibility(GONE) + return-void`) rather than field mutation.
 
 ### 14. UnifiedClassResolver early-exit cap silently dropped late-DEX classes
 Early-exit at `resolvedClasses.size >= totalTargets` skipped classes late in DEX order. **Fix:** remove the early-exit; always complete the single O(n) pass. ALWAYS DEX-verify a known method in the patched APK.
 
 ### 15. `Fingerprint(filters=...)` anchors must co-occur in ONE method
-Anchors in different methods â†’ `matchOrNull()` returns null (silent no-op). **Fix:** single unique anchor â†’ resolve class then iterate methods class-wide; or class-wide resolver combining `foundStrings` + `methodCallFull`. RemoteConfig F/s no-scratch override: delegate to provider returned by `u()` (has free scratch).
+Anchors in different methods → `matchOrNull()` returns null (silent no-op). **Fix:** single unique anchor → resolve class then iterate methods class-wide; or class-wide resolver combining `foundStrings` + `methodCallFull`. RemoteConfig F/s no-scratch override: delegate to provider returned by `u()` (has free scratch).
 
 ### 16. Patcher 2.4.0 / plugin 2.1.0 upgrade notes
 - `Patch` is non-generic now (`Set<Patch>`, not `Set<Patch<*>>`)
 - `PatcherConfig` signature changed (no `aaptBinaryPath`/`frameworkFileDirectory`/`useArsclib`)
-- arsclib fork rename: `setValueAsString` â†’ `setDataAsString`
+- arsclib fork rename: `setValueAsString` → `setDataAsString`
 - Signing is v2-only library-side; add `implementation("com.google.guava:guava:33.6.0-jre")`; Windows STRIP_FAST safe.
 
 ### 17. Resolver conditions must NOT embed obfuscated names
@@ -246,7 +246,7 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 
 **OMS "morph" server promos:** text absent from local resources = server-configured morph campaign; `M()` gate bypassed. **Fix:** void `OmsPageAct.b2()` AND `c2()` so fields stay null. Do NOT void `hn60.n` wholesale (routes verification).
 
-### 18. Compatibility waves â€” APK versions, safe matching, inner-class hijacks
+### 18. Compatibility waves — APK versions, safe matching, inner-class hijacks
 - `tantan-7.5.6.1.apk` = 7.5.6.1 (AUTHORITATIVE). `tantan-7.5.4.apk` = historical reference only.
 - Apply-only test passes on silent no-ops. ALWAYS DEX-verify each target method's first instructions in the patched APK.
 - `match.method` THROWS; use `matchAllOrNull(classDef).orEmpty().forEach`.
@@ -256,25 +256,25 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 - Build needs GitHub creds + offline: `tools\gradle.bat <task>` with `GITHUB_ACTOR`/`GITHUB_TOKEN` and `--offline`.
 
 ### 19. InlineSmaliCompiler `pN` aliases mis-count WIDE parameters
-`pN`â†’`vN` mapping ignores that `J`/`D` occupy 2 registers; bug bites `p1+` after a wide param. **Fix:** compute ABSOLUTE registers from `registerCount` and param signature for wide-parameter methods; `pN` safe ONLY when every parameter is single-word. `preflightSmali` count assertion does NOT catch this â€” only post-build DEX inspection reveals wrong source register.
+`pN`→`vN` mapping ignores that `J`/`D` occupy 2 registers; bug bites `p1+` after a wide param. **Fix:** compute ABSOLUTE registers from `registerCount` and param signature for wide-parameter methods; `pN` safe ONLY when every parameter is single-word. `preflightSmali` count assertion does NOT catch this — only post-build DEX inspection reveals wrong source register.
 
-## 20. 7.5.6.1 migration notes â€” mass-refactor release
+## 20. 7.5.6.1 migration notes — mass-refactor release
 
 7.5.6.1 (2756110) is NOT ordinary obfuscation churn. Three systemic changes:
 
 ### Systemic changes
 1. **`rx.c` (RxJava Observable) was obfuscated to `Ll/vpf;`.** `rx/c.java` no longer exists. Use `Ll/vpf;->empty()Ll/vpf;` and `Ll/vpf;->just(Object)Ll/vpf;`.
 
-2. **Previously-stable outer classes were obfuscated or deleted.** Key renames (7.5.4 â†’ 7.5.6.1):
+2. **Previously-stable outer classes were obfuscated or deleted.** Key renames (7.5.4 → 7.5.6.1):
 
 | old | new | note |
 |-----|-----|------|
-| `remote_config/RemoteConfig` | `Ll/ngi;` | getters Fâ†’k/c/s/i/h/y; long B â†’ provider `Ll/pq2;.e(String,J)J` |
-| `ab/ABManager` (api/) | `Ll/q;` | bucket read j0â†’`q.t(String)String` |
-| `core/api/CoreProduct` | `Ll/is3;` | purchase gate Q4â†’`is3.S(PurchaseType)Z` static |
-| `core/api/CoreLikers` | `Ll/lk3;` | `CoreLikers$a`â†’`Ll/kk3;`; `S6()` removed |
+| `remote_config/RemoteConfig` | `Ll/ngi;` | getters F→k/c/s/i/h/y; long B → provider `Ll/pq2;.e(String,J)J` |
+| `ab/ABManager` (api/) | `Ll/q;` | bucket read j0→`q.t(String)String` |
+| `core/api/CoreProduct` | `Ll/is3;` | purchase gate Q4→`is3.S(PurchaseType)Z` static |
+| `core/api/CoreLikers` | `Ll/lk3;` | `CoreLikers$a`→`Ll/kk3;`; `S6()` removed |
 | `core/api/CoreSuggested` | `Ll/yom;` | only `CoreSuggested$UserInfo` keeps the name |
-| `core/api/CoreIntlAffiliatePromotions` | `Ll/oh3;` | M3â†’`oh3.S(IntlAffiliateDiscountEntryTab)Z` |
+| `core/api/CoreIntlAffiliatePromotions` | `Ll/oh3;` | M3→`oh3.S(IntlAffiliateDiscountEntryTab)Z` |
 | `home/b` | `Ll/naf;` | `home/c` gone (deck transform relocated) |
 | Fox facade `ofh0` | `Ll/l7k;` | init `c(TantanApp,String)V` (exempt!) |
 | Fox sender `m3m0.b` | `Ll/mmm.b(String,JsonArray,I)Z` | force true |
@@ -285,7 +285,7 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 | FetchedAppSettingsManager | `Ll/ru6;` | fetch `a()JSONObject` static no-arg |
 | AppEventsLogger | `Ll/na0;` | activateApp `b(Application,String)V` (not final) |
 | AdvertisingIdClient$Info | `Ll/st;` | derive Info type from `getAdvertisingIdInfo` returnType dynamically |
-| OMS gate `em60` | `Ll/ssf;` | Mâ†’`n(String,Z)Z` |
+| OMS gate `em60` | `Ll/ssf;` | M→`n(String,Z)Z` |
 | morph router `hn60` | `Ll/btf;` | `c(Act,OMSDialogInfo)Z` |
 | likers quota `gjc0` | `Ll/oth;` | quota `c()Z`, expiry `a()/b()J` |
 | roaming gate `bun0` | `Ll/yan;` | `a(Act,String,String)Z` (param order changed) |
@@ -295,22 +295,22 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 | push tracker `rtc0` | `Ll/mb0;` | tracking Runnable `run()V` |
 | telepathy gate `o3k0` | `Ll/x3r;` | `b(g6m)Z` reads TpTelepathyConv.replyLengthLimit |
 | privilege `o3b` (xma) | `Ll/cs3;` | core gates survive; counts moved to `fv2.g(...)` |
-| **see-anim bubble `upf0`** | `Ll/bcj;` | method `B()I` â†’ `o()I` (duration ms â€” force 0). Prior `classDefByOrNull("Ll/upf0;")` was a silent no-op in 7.5.6.1. |
-| **2-line likers-float `O3` static predicate** | `Ll/kbf;` case 28 (shared dispatcher; `new kbf(28)` wired at `ddf:3596`) | Standalone static method GONE; must do case-level guard (return Boolean.FALSE for `b==28`) at index 0 of `call(Object)Object`. Never prepend-void the dispatcher (Gotcha #20). Guard only starves the bcj feed â€” the pill itself dies at the sink `Ll/naf;->g0` (AdRemovalPatch seeTipsFunnel; the second feed `yk9(25)`â†’`ddf.L0` has no trigger check). |
-| **Town Tales card renderer (new class, was implicit in 7.5.4)** | `Ll/aan;` | Anchor on stable `string("e_intl_vip_churnback")`. Kill in bind method, NOT the constructor â€” see Gotcha #13b. |
-| **maps loader `DynamiteModule`** | `Ll/s15;` (was stable `com/google/android/gms/dynamite/DynamiteModule`) | **EMPTY-MAP BREAK (Nov 2026 fix):** loader obfuscated, so the gmsClasses prefix whitelist (`resolveGms` in `PatchUtils.kt`) never collected it and its two `"com.google.android.gms"` package literals (provider-equals gate `s15.e(Context)Z` instr ~33; `createPackageContext` in `s15.h(Context)Ll/jar;` instr ~10) stayed pointed at the real Play Services package â†’ `maps_dynamite` resolution fails, exception swallowed downstream â†’ gray map, no crash. New collector `resolveDynamite(foundStrings, methodCallFull, classDef)` (relational: exact `"com.google.android.gms"` literal + a `chimera`/`dynamite` marker string + `.resolveContentProvider`/`.createPackageContext` call) feeds `getDynamiteClasses()`; `gmsCompatibilityPatch` rewrites ONLY the exact package literal (authority `com.google.android.gms.chimera`, descriptor/binder-interface strings like `IDynamiteLoader` and class names like `DynamiteLoaderImpl` are intentionally NOT rewritten â€” MicroG registers those under the same names). `dynamiteClasses` anchors added to `gmsTargetStrings`. Prints `ANCHOR DRIFT WARNING` if 0 classes resolve (Â§20.4). DEX-verified: `Ll/s15;->e` and `Ll/s15;->h` both contain `const-string "app.revanced.android.gms"` in the patched APK. |
+| **see-anim bubble `upf0`** | `Ll/bcj;` | method `B()I` → `o()I` (duration ms — force 0). Prior `classDefByOrNull("Ll/upf0;")` was a silent no-op in 7.5.6.1. |
+| **2-line likers-float `O3` static predicate** | `Ll/kbf;` case 28 (shared dispatcher; `new kbf(28)` wired at `ddf:3596`) | Standalone static method GONE; must do case-level guard (return Boolean.FALSE for `b==28`) at index 0 of `call(Object)Object`. Never prepend-void the dispatcher (Gotcha #20). Guard only starves the bcj feed — the pill itself dies at the sink `Ll/naf;->g0` (AdRemovalPatch seeTipsFunnel; the second feed `yk9(25)`→`ddf.L0` has no trigger check). |
+| **Town Tales card renderer (new class, was implicit in 7.5.4)** | `Ll/aan;` | Anchor on stable `string("e_intl_vip_churnback")`. Kill in bind method, NOT the constructor — see Gotcha #13b. |
+| **maps loader `DynamiteModule`** | `Ll/s15;` (was stable `com/google/android/gms/dynamite/DynamiteModule`) | **EMPTY-MAP BREAK (Nov 2026 fix):** loader obfuscated, so the gmsClasses prefix whitelist (`resolveGms` in `PatchUtils.kt`) never collected it and its two `"com.google.android.gms"` package literals (provider-equals gate `s15.e(Context)Z` instr ~33; `createPackageContext` in `s15.h(Context)Ll/jar;` instr ~10) stayed pointed at the real Play Services package → `maps_dynamite` resolution fails, exception swallowed downstream → gray map, no crash. New collector `resolveDynamite(foundStrings, methodCallFull, classDef)` (relational: exact `"com.google.android.gms"` literal + a `chimera`/`dynamite` marker string + `.resolveContentProvider`/`.createPackageContext` call) feeds `getDynamiteClasses()`; `gmsCompatibilityPatch` rewrites ONLY the exact package literal (authority `com.google.android.gms.chimera`, descriptor/binder-interface strings like `IDynamiteLoader` and class names like `DynamiteLoaderImpl` are intentionally NOT rewritten — MicroG registers those under the same names). `dynamiteClasses` anchors added to `gmsTargetStrings`. Prints `ANCHOR DRIFT WARNING` if 0 classes resolve (§20.4). DEX-verified: `Ll/s15;->e` and `Ll/s15;->h` both contain `const-string "app.revanced.android.gms"` in the patched APK. |
 
-3. **Method bodies extracted into shared synthetic lambda dispatchers** (`ej7`, `tq3`, `uu3`, `kbf`, `sga`, `c03`, `edf`, `lrd`, `c22`, `h0e`, `z31`, `zic`, `a14`, `z0`, `te3`, `m1`â€¦). These multiplex UNRELATED features via `packed-switch`/`call(Object)` cases. **Never prepend-void a shared dispatcher** â€” it breaks other cases. Re-anchor on the dedicated downstream method or do case-level surgery.
+3. **Method bodies extracted into shared synthetic lambda dispatchers** (`ej7`, `tq3`, `uu3`, `kbf`, `sga`, `c03`, `edf`, `lrd`, `c22`, `h0e`, `z31`, `zic`, `a14`, `z0`, `te3`, `m1`…). These multiplex UNRELATED features via `packed-switch`/`call(Object)` cases. **Never prepend-void a shared dispatcher** — it breaks other cases. Re-anchor on the dedicated downstream method or do case-level surgery.
 
 ### Name-reuse hazard
 `zw3, ih9, ytb, o71, hcj, rrn, liq, rcp, uu7, zx6, j5k` STILL EXIST in 7.5.6.1 but are UNRELATED classes. Hardcoded `classDefByOrNull` on them silently no-ops. Always resolve by anchor + shape.
 
-**Verified identity corrections:** `yom` is NOT CoreSuggested; real successor is **`ev3`** (`CoreModule.c.U`). `tbg` is NOT `ii70` â€” generic **Pair**. `ae9` is EMPTY (Ultra upgrade is **`zi3`**); `ysa` is Google **Tink protobuf** (dead upstream). `CoreSuggested$UserInfo` and `CoreLikers$LikersTriggerBy` enum are STABLE.
+**Verified identity corrections:** `yom` is NOT CoreSuggested; real successor is **`ev3`** (`CoreModule.c.U`). `tbg` is NOT `ii70` — generic **Pair**. `ae9` is EMPTY (Ultra upgrade is **`zi3`**); `ysa` is Google **Tink protobuf** (dead upstream). `CoreSuggested$UserInfo` and `CoreLikers$LikersTriggerBy` enum are STABLE.
 
 ### Restored & pending (summary)
-**Restored:** RemoteConfig, ABTest, Analytics, Location, Premium purchase gate, roaming gate, theme unlock, Privacy, Messaging telepathy gate, OMS morph router, Push Filter, Search Discovery, GMS, Live Streaming, Premium tier/privilege core, Settings, counters, fake-conversation filter, persistence choke, likers/banner/bubble, premium secondary, ad binds, typing, voice 60s cap, loveBuzz, buzzProlong/pinChat/aiChatAdvice, see-anim bubble, icebreak limit, Town Tales swipe-deck card (`Ll/aan;` via `e_intl_vip_churnback` anchor, killed in bind method per Gotcha #13b), 2-line likers-float banner (`Ll/kbf;` case-28 dispatcher guard per Gotcha #13 + SINK-void `Ll/naf;->g0` via `seeTipsFunnel` call-edge in AdRemovalPatch â€” guard alone was insufficient), conversation promo filter for `local_instant_chat_guide` "smile / She'd like to chat with you" item, messages-tab `intlSeeChatRequest` display fix (kept â€” was being dropped).
+**Restored:** RemoteConfig, ABTest, Analytics, Location, Premium purchase gate, roaming gate, theme unlock, Privacy, Messaging telepathy gate, OMS morph router, Push Filter, Search Discovery, GMS, Live Streaming, Premium tier/privilege core, Settings, counters, fake-conversation filter, persistence choke, likers/banner/bubble, premium secondary, ad binds, typing, voice 60s cap, loveBuzz, buzzProlong/pinChat/aiChatAdvice, see-anim bubble, icebreak limit, Town Tales swipe-deck card (`Ll/aan;` via `e_intl_vip_churnback` anchor, killed in bind method per Gotcha #13b), 2-line likers-float banner (`Ll/kbf;` case-28 dispatcher guard per Gotcha #13 + SINK-void `Ll/naf;->g0` via `seeTipsFunnel` call-edge in AdRemovalPatch — guard alone was insufficient), conversation promo filter for `local_instant_chat_guide` "smile / She'd like to chat with you" item, messages-tab `intlSeeChatRequest` display fix (kept — was being dropped).
 
-**Pending (deferred â€” shared-dispatcher case surgery HIGH risk or un-restorable upstream):**
+**Pending (deferred — shared-dispatcher case surgery HIGH risk or un-restorable upstream):**
 - See-purchase-guide dialog (`rcf.call` case1, shared 29-case dispatcher): case-entry detection failed.
 - Deck insert filters (`tq3`/`uu3` shared cases): case-entry detection failed; old consumer backstop GONE.
 - aiChatCompanion (`j4e.o`): count branch targets TOAST/failure path; recipe inapplicable.
@@ -319,14 +319,14 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 - Already dead in 7.5.4: meetEntranceBanner, suggestedUsersBanner, meetNewLikersData, serverDataFlagSetter/newLikesFlagSetter, mb90, coreData, secretCrush; ChatPartnerConfig messageLimit + PlatinumPinChat getLevel removed upstream.
 
 ### In-place branch recipe correction
-`if-gtz`/`if-lez` are SINGLE-register conditions = format **21t** (`BuilderInstruction21t`), NOT 22t. 22t is two-register `if-lt`/`if-gt`. Casting if-gtz to `BuilderInstruction22t` silently fails â†’ 0 edits. Use `BuilderInstruction21t.target` + `replaceInstruction(i, BuilderInstruction20t(Opcode.GOTO_16, target))`.
+`if-gtz`/`if-lez` are SINGLE-register conditions = format **21t** (`BuilderInstruction21t`), NOT 22t. 22t is two-register `if-lt`/`if-gt`. Casting if-gtz to `BuilderInstruction22t` silently fails → 0 edits. Use `BuilderInstruction21t.target` + `replaceInstruction(i, BuilderInstruction20t(Opcode.GOTO_16, target))`.
 
 ### Update-resilient anchoring
 Mass-refactor fragility is fixed by making anchors **relational** (follow call edges) not **co-locational**:
-1. **Reverse-call-graph navigation** â€” index calleeâ†’callers, BFS from stable sink to gating method.
-2. **Instruction-filter chains with OR + allowed gaps** â€” tolerates insertion/reordering.
+1. **Reverse-call-graph navigation** — index callee→callers, BFS from stable sink to gating method.
+2. **Instruction-filter chains with OR + allowed gaps** — tolerates insertion/reordering.
 3. **Framework-superclass / manifest / resource seeds** as stable entry points.
-4. **CI zero-match reporting** â€” run resolver per new APK, flag anchors resolving 0 matches.
+4. **CI zero-match reporting** — run resolver per new APK, flag anchors resolving 0 matches.
 5. **Shared dispatchers:** anchor on unique downstream callee or call-site discriminator, never the shared class.
 
 **Verification rule:** the apply-only test passes on silent no-ops. ALWAYS DEX-verify each target method's first instructions in `tantan-premium-unlocked.apk` (`tools\inspect.bat`). Modified-class count: **625** (final wave).
@@ -335,15 +335,15 @@ Mass-refactor fragility is fixed by making anchors **relational** (follow call e
 
 Runtime and patch-time performance fixes landed in commit `47d8117`. Keep these invariants when editing the affected files.
 
-1. **Conversation list promo filter** (`AdRemovalPatch.kt`, `CONVERSATION_PROMO_FILTER`): single pass with lazy `ArrayList` allocation; cached `List.size()` before the loop; eliminated redundant `List.get()` (2Ã—â†’1Ã—) and string comparisons. ~40-50% less overhead when promo cells present. Do not revert to eager allocation or repeated `get()`.
+1. **Conversation list promo filter** (`AdRemovalPatch.kt`, `CONVERSATION_PROMO_FILTER`): single pass with lazy `ArrayList` allocation; cached `List.size()` before the loop; eliminated redundant `List.get()` (2×→1×) and string comparisons. ~40-50% less overhead when promo cells present. Do not revert to eager allocation or repeated `get()`.
 
-2. **Messaging refresh intervals** (`MessagingPatch.kt`): `conversationRefreshObsInterval` 5sâ†’30s (`RETURN_INT_30`), `conversationListRefreshInterval` 10sâ†’60s (`RETURN_INT_60`). Reduces main-thread jank, battery drain, network usage. Keep these constants; do not restore the 5s/10s values.
+2. **Messaging refresh intervals** (`MessagingPatch.kt`): `conversationRefreshObsInterval` 5s→30s (`RETURN_INT_30`), `conversationListRefreshInterval` 10s→60s (`RETURN_INT_60`). Reduces main-thread jank, battery drain, network usage. Keep these constants; do not restore the 5s/10s values.
 
-3. **UnifiedClassResolver collection reuse** (`PatchUtils.kt`): 7 mutable sets moved to instance fields, `clear()` each iteration â€” eliminates ~350,000 `HashSet` allocations per resolution pass. Patch-time only (not runtime). Reuse the instance fields; do not re-declare locals inside the loop.
+3. **UnifiedClassResolver collection reuse** (`PatchUtils.kt`): 7 mutable sets moved to instance fields, `clear()` each iteration — eliminates ~350,000 `HashSet` allocations per resolution pass. Patch-time only (not runtime). Reuse the instance fields; do not re-declare locals inside the loop.
 
 4. **Anchor gate position** (`PatchUtils.kt`): the anchor gate (`if foundStrings.isEmpty() && foundFields.isEmpty() && foundMethods.isEmpty() && !hasCoreEventLoggerRef return@classDefForEach`) MUST run AFTER all pre-gate checks (mixed-content ~line 326, location-upload ~line 334, `voiceRecord` ~line 363, `typingIndicator`, `beatlesUpload`, `typingSink`, `meTabPager`, `affiliatePromotions`). Pre-gate checks resolve anchorless classes (no anchor strings) that would otherwise be dropped. Moving the gate before them causes silent no-ops (`PatchVerificationTest` catches this as "patched 0" failures).
 
-5. **Swipe deck filter**: confirmed already optimal â€” O(1) per card via `uu3` case-0 surgery, no allocation. No change needed; do not add per-card allocation.
+5. **Swipe deck filter**: confirmed already optimal — O(1) per card via `uu3` case-0 surgery, no allocation. No change needed; do not add per-card allocation.
 
 ## Fable Method
 Before any non-trivial backend task, apply the fable-method loop; for tasks that will run unattended or fan out subagents, use fable-loop. After completing substantive work, or whenever any agent/tool claims work is done, run a fable-judge pass before presenting it as finished.
