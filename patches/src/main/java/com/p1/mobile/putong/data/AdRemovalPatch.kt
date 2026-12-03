@@ -899,6 +899,54 @@ val adRemovalPatch = bytecodePatch(
             addMethods.forEach { it.addInstructions(0, RETURN_VOID) }
         }
 
+        // ── Two-line "X people liked you / X people are online" see_tips pill ──
+        // Floating promo pill above the swipe deck (see_tips VLinear in new_main.xml, holder Ll/saf;).
+        // Stream-level kills CANNOT cover it: two feeds reach the same sink Ll/naf;->g0 — the
+        // kbf(28)-guarded bcj feed (ddf:3596) AND the yk9(25) RAW CoreLikers.Q() bypass (ddf:3541 →
+        // tcf(5)=ddf.L0, which checks count>0 but NEVER the trigger enum → zcf(11)=ddf.V → wdf.f0).
+        // Line 2 is server-driven text (FigureMessage.template rendered at naf:607-640), so the kill
+        // must sit at the client sink to be generic. g0 is the ONLY code that flips the pill VISIBLE
+        // (XML default is gone; saf's own f/h/i methods only touch bottom-bar badges), and it also
+        // animates the see_like heart (saf.h) — same promo surface, suppressed together by design.
+        // Navigation is relational (update-resilient, §20 anchoring): seeTipsFunnel (wdf, stable
+        // field-TYPE combo) → its unique f0 shape → the sole Figure-taking void callee OUTSIDE wdf
+        // (naf.g0, both call sites wdf:1282/1395) → resolve by descriptor → return-void at index 0.
+        // return-void is zero-register: safe at index 0 regardless of g0's registerCount (gotcha #9).
+        resolver.getAdClass("seeTipsFunnel")?.let { funnel ->
+            val funnels = mutableClassDefBy(funnel).methods.filter { m ->
+                m.returnType == "V" &&
+                    m.parameterTypes.size == 8 &&
+                    m.parameterTypes.take(7) == listOf(
+                        "Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/String;",
+                        "I", "I", "Lcom/p1/mobile/putong/core/data/Figure;", "D",
+                    )
+            }
+            check(funnels.size == 1) { "seeTipsFunnel f0 cardinality ${funnels.size}" }
+            val sinkRefs = funnels[0].cachedAdInstructions()
+                .filterIsInstance<ReferenceInstruction>()
+                .mapNotNull { it.reference as? MethodReference }
+                .filter { ref ->
+                    ref.returnType == "V" &&
+                        ref.parameterTypes.contains("Lcom/p1/mobile/putong/core/data/Figure;") &&
+                        ref.definingClass.toString() != funnel.type
+                }
+                .distinctBy { "${it.definingClass}->${it.name}" }
+            check(sinkRefs.size == 1) { "seeTips pill-sink cardinality ${sinkRefs.size}" }
+            val sink = sinkRefs.first()
+            val sinkClassDef = classDefByOrNull(sink.definingClass.toString())
+            if (sinkClassDef == null) {
+                println("ANCHOR DRIFT WARNING: seeTips pill sink ${sink.definingClass} unresolved")
+            } else {
+                val targets = mutableClassDefBy(sinkClassDef).methods.filter { m ->
+                    m.name == sink.name &&
+                        m.returnType == "V" &&
+                        m.parameterTypes == sink.parameterTypes
+                }
+                check(targets.size == 1) { "seeTips pill-sink method cardinality ${targets.size}" }
+                targets.forEach { it.addInstructions(0, RETURN_VOID) }
+            }
+        }
+
         // ── Town Tales swipe deck promo card (IntlVipCard renderer) ──
         // Class resolved by stable string anchor "e_intl_vip_churnback" (fingerprint declared at top
         // of this file) — NEVER by the obfuscated class name (AGENTS Version-Agnostic Fingerprints +

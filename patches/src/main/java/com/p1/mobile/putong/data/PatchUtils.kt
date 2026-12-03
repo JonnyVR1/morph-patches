@@ -388,6 +388,32 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["homeBannerHost"] = classDef
             }
 
+            // seeTipsFunnel (Ll/wdf; in 7.5.6.1): the NewMainAct home viewmodel — the only class
+            // declaring BOTH a ProfileCardStackOpt-typed field AND a HomeViewUSLayout-typed field
+            // (stable CamelCase field TYPES; the obfuscated class name is never trusted, gotcha #17).
+            // Its f0(String,String,String,I,I,Figure,D,*)V is the SOLE funnel to the two-line
+            // "X people liked you / X people are online" see_tips pill whose only visibility sink is
+            // Ll/naf;->g0 (reached from BOTH the kbf(28)-filtered bcj feed AND the yk9(25) raw
+            // CoreLikers.Q() bypass at ddf:3541 whose ddf.L0 gate has no trigger check). The patch
+            // follows the call edge f0→g0 and voids the sink. Pre-gate: shape-based, no anchors.
+            if ("seeTipsFunnel" !in resolvedClasses &&
+                classDef.fields.any {
+                    it.type == "Lcom/p1/mobile/putong/core/newui/home/opt/view/ProfileCardStackOpt;"
+                } &&
+                classDef.fields.any {
+                    it.type == "Lcom/p1/mobile/putong/core/newui/home/card/operation/HomeViewUSLayout;"
+                } &&
+                classDef.methods.any {
+                    it.returnType == "V" &&
+                        it.parameterTypes.size == 8 &&
+                        it.parameterTypes.take(7) == listOf(
+                            "Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/String;",
+                            "I", "I", "Lcom/p1/mobile/putong/core/data/Figure;", "D",
+                        )
+                }) {
+                resolvedClasses["seeTipsFunnel"] = classDef
+            }
+
             if ((classDef.fields.any { it.type == NEW_PROFILE_PAGER_TYPE } ||
                     classDef.methods.any { it.parameterTypes.isEmpty() && it.returnType == NEW_PROFILE_PAGER_TYPE }) &&
                 classDef.methods.any {

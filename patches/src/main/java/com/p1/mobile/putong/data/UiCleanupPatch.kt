@@ -504,12 +504,17 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // Likers-float pipeline filter predicate (see-anim branch feed, NOT the two-line banner).
-        // Pipeline (ddf:3596): CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> tcf gates ->
-        // rcf(17) -> ddf.G0 -> ddf.m1 -> bcj (see-anim avatar bubble). The two-line promo banner
-        // above the swipe deck ("X people liked you" / "X people are online") is a DIFFERENT surface:
-        // it is IntlDiscountEntryBannerView added by xh9.b() to the home slot, killed separately in
-        // AdRemovalPatch. The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was
+        // Likers-float pipeline filter predicate (feeds ONLY the bcj see-anim branch, ddf:3596).
+        // Pipeline: CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> tcf gates ->
+        // rcf(17) -> ddf.m1 -> bcj (see-anim avatar bubble) -> wdf.f0 -> Ll/naf;->g0 (see_tips pill).
+        // NOTE (Dec 2026 correction): this case-28 starvation does NOT hide the two-line pill —
+        // a second, FILTERLESS feed reaches the same sink: yk9(25) = raw CoreLikers.Q() (ddf:3541)
+        // -> tcf(5)=ddf.L0 (count gate only, no trigger check) -> zcf(11)=ddf.V -> wdf.f0 -> g0.
+        // The pill ("X people liked you" / "X people are online"; line 2 is server
+        // FigureMessage.template text) is killed generically AT THE SINK Ll/naf;->g0 in
+        // AdRemovalPatch (seeTipsFunnel call-edge navigation). xh9.b()/IntlDiscountEntryBannerView
+        // is yet a THIRD surface (affiliate discount banner), also killed in AdRemovalPatch.
+        // The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was
         // folded into the SHARED kbf lambda dispatcher as packed-switch case 28 (call(Object)Object
         // returns Boolean.valueOf(trigger==home_total_liker_float || home_new_liker_float)). NEVER
         // prepend-void a shared dispatcher (gotcha #20) — that breaks every other case. Instead inject
