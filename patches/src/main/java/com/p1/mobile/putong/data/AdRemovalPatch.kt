@@ -58,6 +58,16 @@ private val CONVERSATION_PROMO_FILTER = """
     instance-of v0, v4, Lcom/p1/mobile/putong/core/data/Conversation;
     if-eqz v0, :morph_scan_next
     check-cast v4, Lcom/p1/mobile/putong/core/data/Conversation;
+    iget-object v0, v4, Lcom/p1/mobile/putong/core/data/Conversation;->id:Ljava/lang/String;
+    if-eqz v0, :morph_scan_conv
+    const-string v4, "fake_conversation"
+    invoke-virtual {v0, v4}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v0
+    if-nez v0, :morph_build
+    :morph_scan_conv
+    invoke-interface {v1, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v4
+    check-cast v4, Lcom/p1/mobile/putong/core/data/Conversation;
     iget-object v4, v4, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
     if-eqz v4, :morph_scan_next
     const-string v0, "fakeReceiveLikeGuideSVip"
@@ -69,6 +79,10 @@ private val CONVERSATION_PROMO_FILTER = """
     move-result v0
     if-nez v0, :morph_build
     const-string v0, "local_instant_chat_guide"
+    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :morph_build
+    const-string v0, "intlSeeChatRequest"
     invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
     if-nez v0, :morph_build
@@ -88,6 +102,16 @@ private val CONVERSATION_PROMO_FILTER = """
     instance-of v4, v3, Lcom/p1/mobile/putong/core/data/Conversation;
     if-eqz v4, :morph_add
     check-cast v3, Lcom/p1/mobile/putong/core/data/Conversation;
+    iget-object v4, v3, Lcom/p1/mobile/putong/core/data/Conversation;->id:Ljava/lang/String;
+    if-eqz v4, :morph_loop_conv
+    const-string v3, "fake_conversation"
+    invoke-virtual {v4, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v3
+    if-nez v3, :morph_skip
+    :morph_loop_conv
+    invoke-interface {v1, v2}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    move-result-object v3
+    check-cast v3, Lcom/p1/mobile/putong/core/data/Conversation;
     iget-object v4, v3, Lcom/p1/mobile/putong/core/data/Conversation;->convType:Ljava/lang/String;
     if-eqz v4, :morph_add
     const-string v3, "fakeReceiveLikeGuideSVip"
@@ -99,6 +123,10 @@ private val CONVERSATION_PROMO_FILTER = """
     move-result v3
     if-nez v3, :morph_skip
     const-string v3, "local_instant_chat_guide"
+    invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
+    if-nez v3, :morph_skip
+    const-string v3, "intlSeeChatRequest"
     invoke-virtual {v3, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v3
     if-nez v3, :morph_skip
@@ -700,23 +728,33 @@ val adRemovalPatch = bytecodePatch(
         // reads List.size() from the same register — rewriting p2 propagates. Resolve the
         // adapter type dynamically from the stable getConversationsAdapter() getter (never
         // hardcode the obfuscated adapter/setter names), then match the setter by signature
-        // (cardinality 1). Predicate: drop ONLY the pure promo cells by EXACT convType —
-        // "fakeReceiveLikeGuideSVip", "fakeIntlReceiveLikeGuideSVip", and
-        // "local_instant_chat_guide" (the "smile/She'd like to chat with you" instant chat
-        // promo created by y93). KEEP fake_one_side / fake_one_side_no_match (REAL one-sided
-        // chats: PremiumUnlock forces isSVIP=true so the teaser gate is bypassed and they
-        // render as normal conversations) and intlSeeChatRequest (a functional chat-request
-        // entry once the privilege is unlocked). New-match placeholders use convType="default"
-        // (kept). Do NOT filter on isFake/fake_id_ alone — the earlier startsWith("fake")
-        // drop emptied inboxes dominated by one-sided chats -> "It's quiet in here" empty
-        // state. r has 9 regs (this=v5, i=v6, p2=list=v7, z=v8): working regs v0-v4 ONLY,
-        // p2 shuttled via /from16 + /16, v5/v6/v8 preserved; the original prologue redefines
-        // v0-v4 before reading them (gotcha #9/#10). Two-pass: scan for any promo cell, then
-        // rebuild the ArrayList. NOTE: a prior single-pass/lazy rewrite (47d8117) used v5 as
-        // scratch — that CLOBBERS `this` (p0=v5) and crashed the messages tab on display;
-        // reverted. Do NOT reintroduce any v5+ scratch here.
-        // BACKUP: Also suppress at view-bind level (t03.c) for view type 45 (local_instant_chat_guide)
-        // in case the data-level filter is bypassed by database observer refreshes.
+        // (cardinality 1). Predicate (GENERIC, name-agnostic — display names like "cindy lee"/
+        // "smile" are server-supplied User.name values and are never matched): drop a row if
+        // (a) conversation.id STARTS_WITH "fake_conversation" — the app's own universal fake-cell
+        // id convention (e03 queries / h93 cleanup / mc3 filters all key on it), covering the
+        // whole greeting/oof/blindbox/surprise-gift/profile/live-activities/marriage/instant-chat
+        // family including server-pushed cells that carry generic convType="default"; or
+        // (b) convType is EXACTLY "fakeReceiveLikeGuideSVip", "fakeIntlReceiveLikeGuideSVip",
+        // "local_instant_chat_guide", or "intlSeeChatRequest" (the chat-request rows carry a REAL
+        // userId as id, so rule (a) can't see them). KEEP fake_one_side / fake_one_side_no_match
+        // (REAL one-sided chats: PremiumUnlock forces isSVIP=true so the teaser gate is bypassed
+        // and they render as normal conversations; their ids are NOT fake_conversation-prefixed).
+        // New-match placeholders use convType="default" with real ids (kept). Do NOT filter on
+        // isFake/fake_id_ alone — the earlier startsWith("fake") drop emptied inboxes dominated
+        // by one-sided chats -> "It's quiet in here" empty state. r has 9 regs (this=v5, i=v6,
+        // p2=list=v7, z=v8): working regs v0-v4 ONLY, p2 shuttled via /from16 + /16, v5/v6/v8
+        // preserved; the original prologue redefines v0-v4 before reading them (gotcha #9/#10).
+        // Two-pass: scan for any promo cell, then rebuild the ArrayList. NOTE: a prior
+        // single-pass/lazy rewrite (47d8117) used v5 as scratch — that CLOBBERS `this` (p0=v5)
+        // and crashed the messages tab on display; reverted. Do NOT reintroduce any v5+ scratch.
+        // HISTORY: commit 4e91530037 dropped intlSeeChatRequest here and blamed the resulting
+        // "something went wrong"/"too many attempts" errors on the DROP itself — but the removed
+        // code wrote `const-string v3` inside the scan pass where v3 is the LOOP INDEX, corrupting
+        // the rebuild. The drop is safe when done with the v0/v4 scratch pattern above (the
+        // app's own "conversations_without_fake" query excludes these rows server-sync-side).
+        // BACKUP: cell-level guard in t03.c (CONVERSATION_CELL_HIDE) also collapses any promo row
+        // that bypasses r() via database-observer refreshes — but on a ListView a GONE row still
+        // advances the layout cursor (blank gap), so the DATA-level drop is the primary fix.
         classDefByOrNull("Lcom/p1/mobile/putong/core/newui/messages/ConversationsList;")?.let { classDef ->
             val adapterGetters = classDef.methods.filter {
                 it.name == "getConversationsAdapter" && it.parameterTypes.isEmpty()
@@ -729,7 +767,7 @@ val adRemovalPatch = bytecodePatch(
                 }
                 check(targets.size == 1) { "conversations adapter setter cardinality ${targets.size}" }
                 targets.forEach { method ->
-                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 57)
+                    method.preflightSmali(CONVERSATION_PROMO_FILTER, 83)
                     method.addInstructions(0, CONVERSATION_PROMO_FILTER)
                 }
                 // Cell-level hide for intlSeeChatRequest promos (see CONVERSATION_CELL_HIDE for
