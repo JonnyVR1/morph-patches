@@ -229,42 +229,41 @@ val dialogCleanupPatch = bytecodePatch(
                 }
         }
 
-        // See-purchase-guide dialog (rcf.call case containing p_no_match_see_purchase_guide_view).
-        // Shared dispatcher with packed-switch; find the case-entry check-cast (a check-cast
-        // immediately after packed-switch or return-void) whose block contains the target string,
-        // and inject return-void there.
+        // See-purchase-guide dialog (rcf.call case 1): the OMS "see who liked you" purchase guide
+        // (inflates vip_desc_item_detail_page, OmsDialog.see_guide, Privilege.see_not_match_guide,
+        // PurchaseType.TYPE_GET_LIKERS) fed by CoreModule.c.U streams, wired as new rcf(this,1)
+        // across ddf. rcf is a SHARED vl dispatcher (packed-switch on this.b in call(Object)V) —
+        // apply a CASE-LEVEL guard only, never prepend-void (gotcha #20). The previous case-entry
+        // check-cast scan silently no-op'd (AGENTS §20 PENDING). This index-0 move-object/from16 →
+        // iget case field → const 1 → if-ne → return-void guard is the proven FloatingPopupBlocker
+        // template: case 1 returns immediately, every other case falls through to the untouched
+        // switch. Case field name derived relationally (never trusted as an obfuscated literal).
         dialogClasses["seePurchaseGuide"]?.let { classDef ->
-            mutableClassDefBy(classDef).methods
-                .filter { method ->
-                    method.parameterTypes.size == 1 &&
-                        method.parameterTypes[0] == "Ljava/lang/Object;" &&
-                        method.returnType == "V" &&
-                        method.containsExactString("p_no_match_see_purchase_guide_view")
-                }
-                .forEach { method ->
-                    val instructions = method.implementation?.instructions?.toList() ?: return@forEach
-                    val targetIdx = instructions.indexOfFirst { instr ->
-                        instr is ReferenceInstruction &&
-                            (instr.reference as? StringReference)?.string == "p_no_match_see_purchase_guide_view"
-                    }
-                    if (targetIdx < 0) return@forEach
-                    // Case-entry check-casts come right after packed-switch or return-void (end of prev case)
-                    val caseEntries = instructions.withIndex().filter { (i, instr) ->
-                        i > 0 && instr.opcode.name.startsWith("check-cast") &&
-                            (instructions[i - 1].opcode.name == "packed-switch" ||
-                                instructions[i - 1].opcode.name == "return-void")
-                    }.map { it.index }
-                    val blockEntry = caseEntries.firstOrNull { entryIdx ->
-                        val nextEntry = caseEntries.firstOrNull { it > entryIdx } ?: instructions.size
-                        instructions.subList(entryIdx, nextEntry).any { instr ->
-                            instr is ReferenceInstruction &&
-                                (instr.reference as? StringReference)?.string == "p_no_match_see_purchase_guide_view"
-                        }
-                    } ?: -1
-                    if (blockEntry >= 0) {
-                        method.addInstructions(blockEntry, RETURN_VOID)
-                    }
-                }
+            val caseField = classDef.fields
+                .firstOrNull { it.type == "I" && !AccessFlags.STATIC.isSet(it.accessFlags) }?.name ?: "b"
+            val dispatcher = mutableClassDefBy(classDef).methods.firstOrNull {
+                it.name == "call" && it.returnType == "V" && it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == "Ljava/lang/Object;" && !AccessFlags.STATIC.isSet(it.accessFlags)
+            }
+            val rc = classDef.methods.firstOrNull {
+                it.name == "call" && it.returnType == "V" && it.parameterTypes.size == 1
+            }?.implementation?.registerCount ?: 0
+            if (dispatcher == null || rc < 3) {
+                println("ANCHOR DRIFT WARNING: seePurchaseGuide rcf.call() unusable (rc=$rc)")
+            } else {
+                val guard = """
+                    move-object/from16 v0, p0
+                    iget v0, v0, ${classDef.type}->$caseField:I
+                    const/4 v1, 0x1
+                    if-ne v0, v1, :see_guide_skip
+                    return-void
+                    :see_guide_skip
+                    nop
+                """.trimIndent()
+                dispatcher.preflightSmali(guard, 6)
+                dispatcher.addInstructions(0, guard)
+                println("DialogCleanup: seePurchaseGuide rcf case 1 guarded ($caseField)")
+            }
         }
 
         // Deck insert filters (uu3.call case 0): virtual promo cards (see-likers, native ad

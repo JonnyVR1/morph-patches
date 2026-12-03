@@ -73,7 +73,7 @@ tasks {
         dependsOn("buildAndroid", "generatePatchesList")
 
         doLast {
-            val mppFile = file("build/libs/patches-0.0.1-dev4.mpp")
+            val mppFile = file("build/libs/patches-0.0.1-dev5.mpp")
             val patchListFile = rootProject.file("patches-list.json")
 
             if (!mppFile.exists()) throw GradleException("mpp file not found: ${mppFile.absolutePath}")

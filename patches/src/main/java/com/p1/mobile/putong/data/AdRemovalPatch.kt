@@ -1170,5 +1170,77 @@ val adRemovalPatch = bytecodePatch(
             }
         }
 
+        // ── Promo-surface audit kills (Dec 2026) ──────────────────────────────────────────
+        // Resolved relationally in PatchUtils (officialAdvertRenderer/cu0FloatHost + reuse of
+        // popQueue). All anchors are stable product strings / STABLE parameter-type shapes.
+        // (The see-purchase-guide rcf case-1 dialog is handled in DialogCleanupPatch — do NOT
+        // duplicate it here; gotcha #7.)
+
+        // official_advert banner (hqf.b): renders the server campaign from CoreModule.c.i1.C
+        // (ddf scheduled("official_advert") → re3 case9 → j5 → mh3.C). Void the slot fill
+        // b(Act,ViewGroup)V at index 0 — no advert view is inflated/added and the advert_ok_
+        // report never fires. Selected by the STABLE (Act,ViewGroup) void shape, never the name.
+        resolver.getAdClass("officialAdvertRenderer")?.let { classDef ->
+            val targets = mutableClassDefBy(classDef).methods.filter { m ->
+                m.returnType == "V" &&
+                    m.parameterTypes == listOf("Lcom/p1/mobile/android/app/Act;", "Landroid/view/ViewGroup;") &&
+                    !AccessFlags.STATIC.isSet(m.accessFlags)
+            }
+            check(targets.size <= 1) { "hqf.b render cardinality ${targets.size}" }
+            targets.forEach { it.addInstructions(0, RETURN_VOID) }
+            println("PromoAudit: officialAdvert hqf render voided (${targets.size})")
+        } ?: println("ANCHOR DRIFT WARNING: officialAdvertRenderer (hqf) unresolved")
+
+        // cu0 decor-banner float family: all promo banners (g50/gaf/mc4/tw3/CoreBusinessServiceIml
+        // via cu0.b().d(tt0); ddf.d0 already dead at homeCoordinator) converge on the single
+        // ViewGroup.addView render site cu0.e. Void THAT method (zero-register return-void, safe at
+        // index 0 per gotcha #9) rather than each poster. Shape: instance void, one app-internal
+        // ref param (the tt0 descriptor, obfuscated — matched only by position, never by name),
+        // body calls android.view.ViewGroup.addView.
+        resolver.getAdClass("cu0FloatHost")?.let { classDef ->
+            val render = mutableClassDefBy(classDef).methods.firstOrNull { m ->
+                m.returnType == "V" && m.parameterTypes.size == 1 &&
+                    m.parameterTypes[0].startsWith("L") &&
+                    !m.parameterTypes[0].startsWith("Ljava") &&
+                    !m.parameterTypes[0].startsWith("Landroid") &&
+                    !AccessFlags.STATIC.isSet(m.accessFlags) &&
+                    m.cachedAdInstructions().any { instr ->
+                        instr is ReferenceInstruction &&
+                            (instr.reference as? MethodReference)?.let {
+                                it.definingClass.toString() == "Landroid/view/ViewGroup;" && it.name == "addView"
+                            } == true
+                    }
+            }
+            if (render == null) {
+                println("ANCHOR DRIFT WARNING: cu0FloatHost addView render method not found")
+            } else {
+                render.addInstructions(0, RETURN_VOID)
+                println("PromoAudit: cu0 banner float render voided")
+            }
+        } ?: println("ANCHOR DRIFT WARNING: cu0FloatHost (cu0) unresolved")
+
+        // pop-queue BYPASS KILL: zng.o (voided in block 1) is only ONE of many enqueue routes —
+        // c4l/dhe/e10/nj7/o6h/oe7/v2l/wlf/NewMainBaseAct/CoreProviderImpl and bubble.e all call
+        // y0h.a.f(x0h.a(...)) directly, and the whole sgj/MagicBubble family renders through the
+        // SINGLE display gate zng.m(sgj,Z) (reached via sgj.h → dwh.a.m, where dwh.a IS zng).
+        // z0h.f (the queue) is a MIXED functional/promo manager and must NOT be voided wholesale, so
+        // the kill goes one level down at m: return false = "did not show" → z0h.e skips it and
+        // drains the queue (z0h.g polls, no infinite loop). Shape: instance Z-returning 2-param
+        // [app-ref, boolean]; sgj descriptor matched by position, never by name. Same class as the
+        // n/o void, so this adds no new changed-class.
+        resolver.getAdClass("popQueue")?.let { classDef ->
+            val gate = mutableClassDefBy(classDef).methods.filter { m ->
+                m.returnType == "Z" && m.parameterTypes.size == 2 &&
+                    m.parameterTypes[1] == "Z" &&
+                    m.parameterTypes[0].startsWith("L") &&
+                    !m.parameterTypes[0].startsWith("Ljava") &&
+                    !m.parameterTypes[0].startsWith("Landroid") &&
+                    !AccessFlags.STATIC.isSet(m.accessFlags)
+            }
+            check(gate.size <= 1) { "popQueue sgj display-gate cardinality ${gate.size}" }
+            gate.forEach { it.addInstructions(0, RETURN_FALSE) }
+            println("PromoAudit: popQueue sgj display gate (m) return-false (${gate.size})")
+        } ?: println("ANCHOR DRIFT WARNING: popQueue display gate (zng) unresolved")
+
     }
 }

@@ -518,6 +518,47 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 popupShowClasses.add(classDef)
             }
 
+            // Promo-surface collectors (Dec 2026 audit). Anchors are stable product strings +
+            // STABLE parameter-type shapes only — never obfuscated class/method names (gotcha #17).
+            // Pre-gate: none of these classes carry the existing anchor-string lists, so they must
+            // resolve before the anchor gate (gotcha #4). NOTE: seePurchaseGuide (Ll/rcf;) is NOT
+            // collected here — it already resolves in resolveDialogs (post-gate, anchor
+            // "p_no_match_see_purchase_guide_view"); its case-1 guard lives in DialogCleanupPatch.
+
+            // officialAdvertRenderer (Ll/hqf;): renders the server-driven "official_advert"
+            // campaign (ddf scheduled("official_advert") → re3 case9 → j5 → mh3.C → hqf.b). hqf is
+            // the ONLY class carrying the stable campaign-report key literal "advert_ok_"
+            // (cardinality 1). The render is the lh9 slot fill b(Act, ViewGroup)V — selected by the
+            // STABLE parameter-type tuple (Act + ViewGroup), void+instance, NOT by the override name.
+            if ("officialAdvertRenderer" !in resolvedClasses &&
+                classDef.methods.any { m -> m.containsExactString("advert_ok_") } &&
+                classDef.methods.any {
+                    it.returnType == "V" &&
+                        it.parameterTypes == listOf(
+                            "Lcom/p1/mobile/android/app/Act;", "Landroid/view/ViewGroup;",
+                        ) &&
+                        !AccessFlags.STATIC.isSet(it.accessFlags)
+                }) {
+                resolvedClasses["officialAdvertRenderer"] = classDef
+            }
+
+            // cu0FloatHost (Ll/cu0;): the singleton decor-banner manager. Every home/open-app
+            // promo banner float (ddf person-like-you [already dead at homeCoordinator.d0], g50,
+            // gaf, mc4, tw3, CoreBusinessServiceIml) is posted via cu0.b().d(tt0) and rendered at
+            // the sole ViewGroup.addView site (cu0.e). Shape: contains the obfuscated-but-product
+            // literal "_banner_" (used for every banner id) AND a static no-arg method returning the
+            // class's OWN type (singleton accessor) AND calls ViewGroup.addView. The literal alone is
+            // not unique (many banner views), so the singleton+addView shape carries the resolution.
+            if ("cu0FloatHost" !in resolvedClasses &&
+                methodCallFull.contains("Landroid/view/ViewGroup;.addView") &&
+                classDef.methods.any { m -> m.containsExactString("_banner_") } &&
+                classDef.methods.any {
+                    AccessFlags.STATIC.isSet(it.accessFlags) &&
+                        it.returnType == classDef.type && it.parameterTypes.isEmpty()
+                }) {
+                resolvedClasses["cu0FloatHost"] = classDef
+            }
+
             if ((classDef.fields.any { it.type == NEW_PROFILE_PAGER_TYPE } ||
                     classDef.methods.any { it.parameterTypes.isEmpty() && it.returnType == NEW_PROFILE_PAGER_TYPE }) &&
                 classDef.methods.any {
