@@ -504,15 +504,17 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // Top-of-swipe-screen likers-float promo banner ("X people liked you" / "See who likes me",
-        // e.g. "99+ people liked you"). Pipeline (ddf:3596):
-        //   CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> rcf(17) -> NewMainAct.k7() banner.
-        // The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was folded into the
-        // SHARED kbf lambda dispatcher as packed-switch case 28 (call(Object)Object returns
-        // Boolean.valueOf(trigger==home_total_liker_float || home_new_liker_float)). NEVER prepend-void
-        // a shared dispatcher (gotcha #20) — that breaks every other case. Instead inject an early guard
-        // at index 0: if the case index b==28, return Boolean.FALSE (kills the banner + the SEE_ANIM
-        // avatar bubble, without touching msg-badge home_tab_msg, new_like_dialog, my_privilege_liker,
+        // Likers-float pipeline filter predicate (see-anim branch feed, NOT the two-line banner).
+        // Pipeline (ddf:3596): CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> tcf gates ->
+        // rcf(17) -> ddf.G0 -> ddf.m1 -> bcj (see-anim avatar bubble). The two-line promo banner
+        // above the swipe deck ("X people liked you" / "X people are online") is a DIFFERENT surface:
+        // it is IntlDiscountEntryBannerView added by xh9.b() to the home slot, killed separately in
+        // AdRemovalPatch. The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was
+        // folded into the SHARED kbf lambda dispatcher as packed-switch case 28 (call(Object)Object
+        // returns Boolean.valueOf(trigger==home_total_liker_float || home_new_liker_float)). NEVER
+        // prepend-void a shared dispatcher (gotcha #20) — that breaks every other case. Instead inject
+        // an early guard at index 0: if the case index b==28, return Boolean.FALSE (starves the
+        // see-anim branch, without touching msg-badge home_tab_msg, new_like_dialog, my_privilege_liker,
         // or the See-Who-Likes-Me page); every other case falls through to the original switch untouched.
         // kbf.call is instance, regs=7 (this=p0=v5, obj=p1=v6). v0/v1 are free at entry (the original
         // sets them after [0]). Pass registerCount=7 to preflightSmali so dexlib2 does NOT renumber the

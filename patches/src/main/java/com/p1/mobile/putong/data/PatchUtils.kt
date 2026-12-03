@@ -370,6 +370,24 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["affiliatePromotions"] = classDef
             }
 
+            // homeBannerHost (Ll/xh9; in 7.5.6.1): the swipe-home affiliate banner host. The only
+            // class that adds IntlDiscountEntryBannerView to the home slot — identified by having a
+            // (FrameLayout,F,F)V method whose body calls the IntlDiscountEntryBannerView constructor.
+            // Cardinality 1 (verified: 14 constructor call sites across 8 classes, only xh9 has the
+            // add-method shape). Pre-gate: xh9 carries no anchor strings of its own.
+            if ("homeBannerHost" !in resolvedClasses &&
+                methodCallFull.any { it.contains("IntlDiscountEntryBannerView;.<init>") } &&
+                classDef.methods.any {
+                    it.returnType == "V" &&
+                        it.parameterTypes == listOf(
+                            "Landroid/widget/FrameLayout;",
+                            "F",
+                            "F",
+                        )
+                }) {
+                resolvedClasses["homeBannerHost"] = classDef
+            }
+
             if ((classDef.fields.any { it.type == NEW_PROFILE_PAGER_TYPE } ||
                     classDef.methods.any { it.parameterTypes.isEmpty() && it.returnType == NEW_PROFILE_PAGER_TYPE }) &&
                 classDef.methods.any {

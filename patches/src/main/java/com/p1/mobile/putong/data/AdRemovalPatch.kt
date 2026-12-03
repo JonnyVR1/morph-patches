@@ -877,6 +877,28 @@ val adRemovalPatch = bytecodePatch(
         // check-cast-heuristic return-void here blocked ALL case-0 inserts (real user cards
         // too) and was removed.
 
+        // ── Swipe-home affiliate discount banner (IntlDiscountEntryBannerView host) ──
+        // The banner slot (intl_home_swipe_discount_banner_slot, wdf.g) is set VISIBLE at inflate
+        // (wdf:1516). The ONLY class adding views to it is xh9.b(FrameLayout,F,F)V — voiding it
+        // leaves the slot childless (wrap_content → 0 height, no gap). oh3.S is already forced false
+        // by PremiumUnlockPatch, but the banner may bypass e() via server-driven campaigns; voiding
+        // the add-method is the definitive kill. xh9.e() reads oh3.S at [27], if-nez at [29] — false
+        // falls through to d() which hides, but voiding b() prevents the view from ever being added.
+        // Resolver: class with (FrameLayout,F,F)V method calling IntlDiscountEntryBannerView;<init>
+        // (cardinality 1 — 14 constructor sites across 8 classes, only xh9 has the add shape).
+        resolver.getAdClass("homeBannerHost")?.let { classDef ->
+            val addMethods = mutableClassDefBy(classDef).methods.filter { m ->
+                m.returnType == "V" &&
+                    m.parameterTypes == listOf(
+                        "Landroid/widget/FrameLayout;",
+                        "F",
+                        "F",
+                    )
+            }
+            check(addMethods.size == 1) { "homeBannerHost add-method cardinality ${addMethods.size}" }
+            addMethods.forEach { it.addInstructions(0, RETURN_VOID) }
+        }
+
         // ── Town Tales swipe deck promo card (IntlVipCard renderer) ──
         // Class resolved by stable string anchor "e_intl_vip_churnback" (fingerprint declared at top
         // of this file) — NEVER by the obfuscated class name (AGENTS Version-Agnostic Fingerprints +
