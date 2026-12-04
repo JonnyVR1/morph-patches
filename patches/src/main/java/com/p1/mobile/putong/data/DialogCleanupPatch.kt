@@ -16,8 +16,8 @@ private const val RETURN_FALSE = """
     return v0
 """
 
-private const val RETURN_RX_EMPTY = """
-    invoke-static {}, Ll/vpf;->empty()Ll/vpf;
+private val RETURN_RX_EMPTY = """
+    invoke-static {}, $RX_TYPE->empty()$RX_TYPE
     move-result-object v0
     return-object v0
 """
@@ -201,7 +201,7 @@ val dialogCleanupPatch = bytecodePatch(
         resolver.getMiscClass("uxQuestionnaire")?.let { classDef ->
             mutableClassDefBy(classDef).methods
                 .filter { method ->
-                    method.returnType == "Ll/vpf;" &&
+                    method.returnType == RX_TYPE &&
                         method.containsExactString("/experience-questionnaire?scene=")
                 }
                 .forEach { method ->
@@ -262,7 +262,7 @@ val dialogCleanupPatch = bytecodePatch(
                 """.trimIndent()
                 dispatcher.preflightSmali(guard, 6)
                 dispatcher.addInstructions(0, guard)
-                println("DialogCleanup: seePurchaseGuide rcf case 1 guarded ($caseField)")
+                println("DialogCleanup: seePurchaseGuide ${classDef.type}->${dispatcher.name} case 1 guarded ($caseField)")
             }
         }
 

@@ -7,7 +7,9 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -504,50 +506,13 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // Likers-float pipeline filter predicate (feeds ONLY the bcj see-anim branch, ddf:3596).
-        // Pipeline: CoreLikers.Q() -> filter(new kbf(28)) -> throttleFirst -> tcf gates ->
-        // rcf(17) -> ddf.m1 -> bcj (see-anim avatar bubble) -> wdf.f0 -> Ll/naf;->g0 (see_tips pill).
-        // NOTE (Dec 2026 correction): this case-28 starvation does NOT hide the two-line pill —
-        // a second, FILTERLESS feed reaches the same sink: yk9(25) = raw CoreLikers.Q() (ddf:3541)
-        // -> tcf(5)=ddf.L0 (count gate only, no trigger check) -> zcf(11)=ddf.V -> wdf.f0 -> g0.
-        // The pill ("X people liked you" / "X people are online"; line 2 is server
-        // FigureMessage.template text) is killed generically AT THE SINK Ll/naf;->g0 in
-        // AdRemovalPatch (seeTipsFunnel call-edge navigation). xh9.b()/IntlDiscountEntryBannerView
-        // is yet a THIRD surface (affiliate discount banner), also killed in AdRemovalPatch.
-        // The O3 predicate is no longer a standalone static method: in 7.5.6.1 it was
-        // folded into the SHARED kbf lambda dispatcher as packed-switch case 28 (call(Object)Object
-        // returns Boolean.valueOf(trigger==home_total_liker_float || home_new_liker_float)). NEVER
-        // prepend-void a shared dispatcher (gotcha #20) — that breaks every other case. Instead inject
-        // an early guard at index 0: if the case index b==28, return Boolean.FALSE (starves the
-        // see-anim branch, without touching msg-badge home_tab_msg, new_like_dialog, my_privilege_liker,
-        // or the See-Who-Likes-Me page); every other case falls through to the original switch untouched.
-        // kbf.call is instance, regs=7 (this=p0=v5, obj=p1=v6). v0/v1 are free at entry (the original
-        // sets them after [0]). Pass registerCount=7 to preflightSmali so dexlib2 does NOT renumber the
-        // params — the original body references v5/v6 literally, so growing registers would corrupt them.
-        resolver.getUiCleanupClass("likersFloatDispatcher")?.let { classDef ->
-            val caseField = classDef.fields.firstOrNull { it.type == "I" }?.name ?: "b"
-            val bannerOffBody = """
-                iget v0, p0, ${classDef.type}->$caseField:I
-                const/16 v1, 0x1c
-                if-ne v0, v1, :kbf_fallthrough
-                const/4 v0, 0x0
-                invoke-static {v0}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
-                move-result-object v0
-                return-object v0
-                :kbf_fallthrough
-                nop
-            """.trimIndent()
-            val dispatcher = mutableClassDefBy(classDef).methods.firstOrNull { m ->
-                m.name == "call" &&
-                    m.returnType == "Ljava/lang/Object;" &&
-                    m.parameterTypes == listOf("Ljava/lang/Object;") &&
-                    !AccessFlags.STATIC.isSet(m.accessFlags)
-            }
-            if (dispatcher != null) {
-                dispatcher.preflightSmali(bannerOffBody, 8)
-                dispatcher.addInstructions(0, bannerOffBody)
-            }
-        }
+        // 7.5.7 RETIRED: likersFloatDispatcher case-28 guard (Ll/kbf; in 7.5.6.1). The predicate
+        // was inlined into the CoreLikers successor (single home_total_liker_float ref per
+        // dispatcher — the >=2-shape resolver never resolves it in 7.5.7, and "kbf" itself is now
+        // an UNRELATED class: descriptor presence != identity). Pill coverage is fully at the
+        // sink: AdRemovalPatch seeTipsFunnel (Ll/bff;) -> void Ll/sbf;->f0 kills BOTH feeds
+        // (former kbf(28)-guarded bcj branch AND yk9(25) raw CoreLikers.Q() bypass).
+
 
         // Positioning-authority guide popup creator (b2x.j). Resolver excludes the OmsDialog
         // enum and requires a static (Act,...)V creator carrying the popup key. Void it.
@@ -738,21 +703,30 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // See-anim poplevel bubble ("X people liked you" floating avatar bubble). The bcj class
-        // is the SEE_ANIM bubble (MagicBubble.SEE_ANIM) in 7.5.6.1 (was upf0 in 7.5.4).
-        // Generic fix: patch bcj.o() to return 0 (duration=0 means "don't show"). This kills
-        // ALL see_anim bubbles regardless of which code path creates them.
-        classDefByOrNull("Ll/bcj;")?.let { classDef ->
+        // See-anim poplevel bubble ("X people liked you" floating avatar bubble). 7.5.7: resolved
+        // relationally as seeAnimBubble (ONLY class referencing MagicBubble.SEE_ANIM; gdj in 7.5.7,
+        // bcj in 7.5.6.1, upf0 in 7.5.4 — bcj is an UNRELATED class in 7.5.7, name-reuse trap).
+        // o()I returns the display duration (5000ms); 0 means "don't show". This kills ALL
+        // see_anim bubbles regardless of which code path creates them.
+        resolver.getMiscClass("seeAnimBubble")?.let { classDef ->
+            var patched = 0
             mutableClassDefBy(classDef).methods.forEach { method ->
-                // o()I — returns display duration in ms. Return 0 to suppress.
-                if (method.name == "o" && method.returnType == "I" && method.parameterTypes.isEmpty()) {
+                if (method.returnType == "I" && method.parameterTypes.isEmpty() &&
+                    !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.sharedCachedInstructions().any { instr ->
+                        instr is NarrowLiteralInstruction && instr.narrowLiteral == 5000
+                    }
+                ) {
                     method.addInstructions(0, """
                         const/4 v0, 0x0
                         return v0
                     """)
+                    patched++
                 }
             }
-        }
+            if (patched == 0) println("ANCHOR DRIFT WARNING: seeAnimBubble ${classDef.type} has no duration-I method (o()I/5000)") else
+                println("SeeAnim OK: ${classDef.type} duration->0 ($patched)")
+        } ?: println("ANCHOR DRIFT WARNING: seeAnimBubble (MagicBubble.SEE_ANIM) resolved 0 classes")
 
         // Superlike upsell bubbles (ihi0). The poplevel config override
         // (superlike_promotion_config -> 999) is the first lever; these creator voids are the
@@ -811,93 +785,51 @@ val uiCleanupPatch = bytecodePatch(
             }
         }
 
-        // See-anim bubble dedicated method (ddf.V): static (ddf,kk3)V that creates the
-        // INTL_SEE_ANIM_BUBBLE pop level and calls zng.n. Void the entire method.
-        resolver.getUiCleanupClass("seeAnimBubbleV")?.let { classDef ->
-            mutableClassDefBy(classDef).methods
-                .filter { method ->
-                    AccessFlags.STATIC.isSet(method.accessFlags) &&
-                        method.returnType == "V" &&
-                        method.parameterTypes.size == 2 &&
-                        method.parameterTypes[1] == "Ll/kk3;" &&
-                        method.cachedInstructions().any { instr ->
-                            instr is ReferenceInstruction &&
-                                (instr.reference as? FieldReference)?.name == "INTL_SEE_ANIM_BUBBLE"
-                        }
-                }
-                .forEach { method ->
-                    method.preflightSmali(RETURN_VOID, 1)
-                    method.addInstructions(0, RETURN_VOID)
-                }
-        }
+        // 7.5.7 RETIRED: seeAnimBubbleV / seeAnimBubbleM1 (ddf.V static(ddf,kk3)V + ddf.m1(kk3)Z in
+        // 7.5.6.1). The 7.5.7 coordinator (Ll/hef;) has NO (TriggerBy)-parameter builder — the
+        // INTL_SEE_ANIM_BUBBLE pop-level appears only as inline gdjVar.h assignments (hef.java
+        // :1804/:3016/:3044). Coverage preserved: seeAnimBubble (gdj) duration->0 above + popQueue
+        // (Ll/cpg;) enqueue voids + display-gate false in AdRemovalPatch.
 
-        // See-anim bubble in larger method (ddf.m1): instance (kk3)Z that has two zng.n calls
-        // guarded by INTL_SEE_ANIM_BUBBLE. The see-anim path starts after the love_buzz check
-        // (at the jump target of the if-eqz for love_buzz key not found). Inject return-false
-        // at that point to suppress the see-anim bubble while preserving the love_buzz bubble.
-        resolver.getUiCleanupClass("seeAnimBubbleM1")?.let { classDef ->
-            mutableClassDefBy(classDef).methods
-                .filter { method ->
-                    method.returnType == "Z" &&
-                        method.parameterTypes.size == 1 &&
-                        method.parameterTypes[0] == "Ll/kk3;" &&
-                        method.containsExactString("love_buzz_tab_tip_bubble_key")
-                }
-                .forEach { method ->
-                    val instructions = method.implementation?.instructions?.toList() ?: return@forEach
-                    val loveBuzzKeyIdx = instructions.indexOfFirst { instr ->
-                        instr is ReferenceInstruction &&
-                            (instr.reference as? StringReference)?.string == "love_buzz_tab_tip_bubble_key"
-                    }
-                    if (loveBuzzKeyIdx < 0) return@forEach
-                    val ifEqzIdx = instructions.indexOfFirst { instr ->
-                        instr.opcode.name == "if-eqz"
-                    }
-                    if (ifEqzIdx < 0) return@forEach
-                    val jumpTargetOffset = (instructions[ifEqzIdx] as com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction).codeOffset
-                    val ifEqzCodeOffset = instructions.take(ifEqzIdx).sumOf { it.codeUnits }
-                    val targetCodeOffset = ifEqzCodeOffset + 2 + jumpTargetOffset
-                    var cumulativeOffset = 0
-                    var targetIdx = -1
-                    for ((idx, instr) in instructions.withIndex()) {
-                        if (cumulativeOffset == targetCodeOffset) {
-                            targetIdx = idx
-                            break
-                        }
-                        cumulativeOffset += instr.codeUnits
-                    }
-                    if (targetIdx >= 0) {
-                        method.addInstructions(targetIdx, "const/4 v2, 0x0\nreturn v2")
-                    }
-                }
-        }
-
-        classDefByOrNull("Ll/zxe;")?.let { classDef ->
+        // NewMeet tab "99+" promo badge (R.id.num_badge_tv) — Surface #10. 7.5.7: the tab binder
+        // is Ll/dze; (Ll/zxe; in 7.5.6.1 — zxe is now an UNRELATED view class extending x8n),
+        // resolved relationally by newMeetBadgeBinder (method (TabLayout$a,int)V whose body
+        // check-casts the STABLE NewMeetTabItemView). Injected smali runs before each check-cast
+        // where v3 holds the freshly-inflated View (verify regs layout on any future re-anchor);
+        // clobbers v0/v2 — dead on both mutually-exclusive branches at the injection points.
+        // Badge resource id is VERSION-PINNED: 0x7f0a1b75 in 7.5.7 (0x7f0a1b5a in 7.5.6.1) —
+        // re-derive from tantan-decompiled-<ver>/resources/res/values/public.xml on each migration.
+        resolver.getMiscClass("newMeetBadgeBinder")?.let { classDef ->
             mutableClassDefBy(classDef).methods.firstOrNull { m ->
-                m.name == "l" && m.returnType == "V" && m.parameterTypes.size == 2 &&
-                    m.parameterTypes[0] == "Lcom/google/android/material/tabs/TabLayout\$a;"
+                m.returnType == "V" && m.parameterTypes.size == 2 &&
+                    m.parameterTypes[0] == "Lcom/google/android/material/tabs/TabLayout\$a;" &&
+                    m.parameterTypes[1] == "I"
             }?.let { method ->
                 val instructions = method.cachedInstructions()
                 val badgeSmali = """
-                    const v0, 0x7f0a1b5a
+                    const v0, 0x7f0a1b75
                     invoke-virtual {v3, v0}, Landroid/view/View;->findViewById(I)Landroid/view/View;
                     move-result-object v0
                     const/16 v2, 0x8
                     invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
                 """
                 val castIndices = instructions.mapIndexedNotNull { idx, instr ->
-                    if (instr.opcode.name == "check-cast" &&
+                    if (instr.opcode == Opcode.CHECK_CAST &&
                         instr is ReferenceInstruction &&
                         (instr.reference as? com.android.tools.smali.dexlib2.iface.reference.TypeReference)?.type ==
                             "Lcom/p1/mobile/putong/core/newui/newmeet/NewMeetTabItemView;"
                     ) idx else null
                 }
-                castIndices.sortedDescending().forEach { castIdx ->
-                    method.preflightSmali(badgeSmali, 5)
-                    method.addInstructions(castIdx - 1, badgeSmali)
+                if (castIndices.isEmpty()) println("ANCHOR DRIFT WARNING: newMeetBadgeBinder ${classDef.type} cast scan found 0 sites") else {
+                    castIndices.sortedDescending().forEach { castIdx ->
+                        method.preflightSmali(badgeSmali, 5)
+                        method.addInstructions(castIdx - 1, badgeSmali)
+                    }
+                    println("NewMeetBadge OK: ${classDef.type} badge GONE injected at ${castIndices.size} cast site(s)")
                 }
-            }
-        }
+            } ?: println("ANCHOR DRIFT WARNING: newMeetBadgeBinder ${classDef.type} has no (TabLayout\$a,int)V method")
+        } ?: println("ANCHOR DRIFT WARNING: newMeetBadgeBinder resolved 0 classes")
+
 
         // ── Bottom navigation bar promo badges (99+ on Likes/Meet tab, "Free" on You tab) ──
         // Update-resilient design (AGENTS §20): the bottom-bar controller (Ll/saf; in 7.5.6.1)
@@ -985,22 +917,28 @@ val uiCleanupPatch = bytecodePatch(
         // issues; not worth the startup crash risk.
 
         // Surface #9 (P3): Fake match page - "She liked you" / "He liked you" promo shown when
-        // user doesn't have premium. The p9d class handles the fake match page UI setup.
+        // user doesn't have premium. 7.5.7: resolved relationally as fakeMatchPage (string
+        // "o_diamond_fake_auto_match", card 1; Ll/wad; in 7.5.7, Ll/p9d; in 7.5.6.1).
         // Voiding the main a(Object) method kills the entire fake match page UI, including:
         // - FAKE_MATCH_PAGE_TITLE ("She liked you" / "He liked you")
         // - FAKE_MATCH_PAGE_SUBTITLE (fake engagement text)
         // - FAKE_MATCH_PAGE_LATER / FAKE_MATCH_PAGE_NOTES / FAKE_MATCH_PAGE_TEXT_BOX
         // This is a surgical kill that doesn't affect the real match page (different code paths).
-        classDefByOrNull("Ll/p9d;")?.let { classDef ->
-            mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.name == "a" &&
-                    method.returnType == "V" &&
+        // Method selected by shape: instance void (Object) that is PRIVATE — wad.a is the setup
+        // helper (called from case 0 of the public call(Object)V dispatcher). NEVER select the
+        // public dispatcher: its body carries the anchor string but voiding it would kill every
+        // case (gotcha #20 — wad.call is a 945-instruction packed-switch).
+        resolver.getMiscClass("fakeMatchPage")?.let { classDef ->
+            val targets = mutableClassDefBy(classDef).methods.filter { method ->
+                method.returnType == "V" &&
                     method.parameterTypes.size == 1 &&
                     method.parameterTypes[0] == "Ljava/lang/Object;" &&
-                    !AccessFlags.STATIC.isSet(method.accessFlags)) {
-                    method.addInstructions(0, RETURN_VOID)
-                }
+                    AccessFlags.PRIVATE.isSet(method.accessFlags)
             }
-        }
+            if (targets.size != 1) println("ANCHOR DRIFT WARNING: fakeMatchPage ${classDef.type} private (Object)V cardinality ${targets.size}") else {
+                targets.forEach { it.addInstructions(0, RETURN_VOID) }
+                println("FakeMatchPage OK: ${classDef.type}->${targets.first().name}(Object)V voided")
+            }
+        } ?: println("ANCHOR DRIFT WARNING: fakeMatchPage (o_diamond_fake_auto_match) resolved 0 classes")
     }
 }

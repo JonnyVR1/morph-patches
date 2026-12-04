@@ -42,7 +42,7 @@ private const val RETURN_FALSE = """
 
 private val RETURN_NULL_OBSERVABLE = """
     const/4 v0, 0x0
-    invoke-static {v0}, Ll/vpf;->just(Ljava/lang/Object;)Ll/vpf;
+    invoke-static {v0}, $RX_TYPE->just(Ljava/lang/Object;)$RX_TYPE
     move-result-object v0
     return-object v0
 """
@@ -221,11 +221,14 @@ private val CONVERSATION_CELL_HIDE = """
 // Kill the card in the bind method (View,int,VirtualCardType,FrameLayout)V: set the view GONE and
 // return-void. Slot stays in the swipe deck (invisible) so VSwipeStack ordering is preserved â€” the
 // tq3/uu3 case-surgery alternative to remove the card from the list is pending per AGENTS Â§20.
-// Bind method has regs=9 in 7.5.6.1: this=v4 (p0), view=v5 (p1), i=v6, cardType=v7, frame=v8. Guard
-// writes only v0 (free local) and reads p1 via a 4-bit-safe register (v5 < 16) â€” no renumbering.
+// Bind method has regs=9 in 7.5.6.1. HARDENED for 7.5.7 (gotcha #9/#19): ibn.b uses 10+ locals, so
+// p1 can map to >=v16 and the 4-bit invoke register field would SILENTLY DROP the instruction.
+// move-object/from16 shuttles p1 into v1 first; injected writes stay in v0/v1 (always free: the
+// 5 parameters alone reserve the high range).
 private val TOWN_TALES_SWIPE_DECK = """
     const/16 v0, 0x8
-    invoke-virtual {p1, v0}, Landroid/view/View;->setVisibility(I)V
+    move-object/from16 v1, p1
+    invoke-virtual {v1, v0}, Landroid/view/View;->setVisibility(I)V
     return-void
 """
 
@@ -511,11 +514,11 @@ val adRemovalPatch = bytecodePatch(
                 if (method.parameterTypes.size == 2 &&
                     method.parameterTypes[0] == "Lcom/p1/mobile/android/app/Act;" &&
                     method.parameterTypes[1] == "Z" &&
-                    method.returnType == "Ll/vpf;"
+                    method.returnType == RX_TYPE
                 ) {
                     method.addInstructions(0, """
                         sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
-                        invoke-static {v0}, Ll/vpf;->just(Ljava/lang/Object;)Ll/vpf;
+                        invoke-static {v0}, $RX_TYPE->just(Ljava/lang/Object;)$RX_TYPE
                         move-result-object v0
                         return-object v0
                     """)
@@ -705,23 +708,13 @@ val adRemovalPatch = bytecodePatch(
             }
         }
 
-        // Chat request promotional entry - zx6 class (obfuscated as Ll/zx6;)
-        classDefByOrNull("Ll/zx6;")?.let { classDef ->
-            mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.name == "<init>" || method.name == "<clinit>") return@forEach
-                // Patch m() static method that returns the subtitle
-                if (method.name == "m" &&
-                    method.parameterTypes.size == 1 &&
-                    method.returnType == "Ljava/lang/CharSequence;" &&
-                    AccessFlags.STATIC.isSet(method.accessFlags)
-                ) {
-                    method.addInstructions(0, """
-                        const-string v0, ""
-                        return-object v0
-                    """)
-                }
-            }
-        }
+        // 7.5.7 RETIRED: chat-request promo subtitle block (Ll/zx6; m(String)CharSequence).
+        // The whole surface is already covered data-level: CONVERSATION_PROMO_FILTER drops
+        // intlSeeChatRequest rows (real-userId chat-request cells, rule (b)), y93 kills
+        // local_instant_chat_guide CREATION at source, and CONVERSATION_CELL_HIDE is the cell-level
+        // backstop — a subtitle kill on a row that never renders was redundant even in 7.5.6.1.
+        // zx6 is additionally an UNRELATED class in 7.5.7 (name reuse), so the hardcoded block
+        // would have silently no-oped or hijacked the wrong class.
 
         // Drop fake/bot promo conversations from the Messages display list.
         // 7.5.6.1: ConversationsList.O2(List,Z)List is gone; the display transform moved to
@@ -790,21 +783,27 @@ val adRemovalPatch = bytecodePatch(
         // The y93 synthetic lambda creates a local_instant_chat_guide conversation in its call() method's
         // default case (b=1). Case 0 (b=0) updates messages â€” preserve it.
         // Hardcoded class name for reliability â€” resolver was matching wrong class (h93 instead of y93).
+        // 7.5.7: y93 VERIFIED intact (implements wl, int field b, call()V, guide in default case).
+        // Identity assertion on the case field + drift warnings against future name reuse.
         classDefByOrNull("Ll/y93;")?.let { classDef ->
-            val callMethod = mutableClassDefBy(classDef).methods.firstOrNull { 
-                it.name == "call" && it.parameterTypes.isEmpty() && it.returnType == "V" 
+            val hasCaseField = classDef.fields.any { it.name == "b" && it.type == "I" }
+            if (!hasCaseField) {
+                println("ANCHOR DRIFT WARNING: Ll/y93; has no int b field - name reuse? skipped")
+            } else {
+                val callMethod = mutableClassDefBy(classDef).methods.firstOrNull {
+                    it.name == "call" && it.parameterTypes.isEmpty() && it.returnType == "V"
+                }
+                if (callMethod != null) {
+                    callMethod.addInstructions(0, """
+                        iget v0, p0, ${classDef.type}->b:I
+                        if-eqz v0, :morph_instant_chat_continue
+                        return-void
+                        :morph_instant_chat_continue
+                        nop
+                    """)
+                } else println("ANCHOR DRIFT WARNING: Ll/y93; has no call()V method")
             }
-            if (callMethod != null) {
-                // Skip if b != 0 (kill default case which creates the promo conversation)
-                callMethod.addInstructions(0, """
-                    iget v0, p0, ${classDef.type}->b:I
-                    if-eqz v0, :morph_instant_chat_continue
-                    return-void
-                    :morph_instant_chat_continue
-                    nop
-                """)
-            }
-        }
+        } ?: println("ANCHOR DRIFT WARNING: Ll/y93; unresolved - instant-chat guide creator renamed")
 
         // â”€â”€ Swipe deck virtual-card insertion filters â”€â”€
         // Every ad/promo card in the swipe deck is a "virtual card" (id == "VirtualCard").
@@ -828,7 +827,7 @@ val adRemovalPatch = bytecodePatch(
         classDefByOrNull("Lcom/p1/mobile/putong/core/module/CoreBusinessServiceIml;")?.let { classDef ->
             val targets = mutableClassDefBy(classDef).methods.filter { method ->
                 !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.returnType == "Ll/vpf;" &&
+                    method.returnType == RX_TYPE &&
                     method.parameterTypes == listOf("Lcom/p1/mobile/android/app/Act;") &&
                     method.containsString("female") &&
                     method.cachedAdInstructions().any { instr ->
@@ -979,7 +978,7 @@ val adRemovalPatch = bytecodePatch(
             }
             check(enqueues.isNotEmpty()) { "popQueue enqueue cardinality 0" }
             enqueues.forEach { it.addInstructions(0, RETURN_VOID) }
-            println("FloatingPopupBlocker: popQueue enqueues voided (${enqueues.size})")
+            println("FloatingPopupBlocker: popQueue ${classDef.type} enqueues voided (${enqueues.size})")
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker popQueue (zng) unresolved")
 
         // 2) growthPushRunner (c22): case-1 guard â€” the server growth-push "pop"/"tip" popup
@@ -1008,7 +1007,7 @@ val adRemovalPatch = bytecodePatch(
                 """.trimIndent()
                 runner.preflightSmali(guard, 6)
                 runner.addInstructions(0, guard)
-                println("FloatingPopupBlocker: growthPushRunner case 1 guarded ($caseField)")
+                println("FloatingPopupBlocker: growthPushRunner ${classDef.type}->${runner.name} case 1 guarded ($caseField)")
             }
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker growthPushRunner (c22) unresolved")
 
@@ -1037,7 +1036,7 @@ val adRemovalPatch = bytecodePatch(
                 """.trimIndent()
                 runner.preflightSmali(guard, 6)
                 runner.addInstructions(0, guard)
-                println("FloatingPopupBlocker: matchedPopRunner case 11 guarded ($caseField)")
+                println("FloatingPopupBlocker: matchedPopRunner ${classDef.type}->${runner.name} case 11 guarded ($caseField)")
             }
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker matchedPopRunner (db0) unresolved")
 
@@ -1059,7 +1058,7 @@ val adRemovalPatch = bytecodePatch(
             }
             check(targets.size <= 1) { "ddf.d0 cardinality ${targets.size}" }
             targets.forEach { it.addInstructions(0, RETURN_VOID) }
-            println("FloatingPopupBlocker: homeCoordinator d0 voided (${targets.size})")
+            println("FloatingPopupBlocker: homeCoordinator ${classDef.type} voided (${targets.size})")
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker homeCoordinator (ddf) unresolved")
 
         // 5) matchFloatPoster (nr6): void f(Act,User,I,Z)V â€” the sole poster of the j32
@@ -1074,7 +1073,7 @@ val adRemovalPatch = bytecodePatch(
             }
             check(targets.size == 1) { "nr6.f cardinality ${targets.size}" }
             targets.forEach { it.addInstructions(0, RETURN_VOID) }
-            println("FloatingPopupBlocker: matchFloatPoster f() voided")
+            println("FloatingPopupBlocker: matchFloatPoster ${classDef.type}->${targets.first().name} voided")
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker matchFloatPoster (nr6) unresolved")
 
         // 6) matchFloatRunner (hm2): the online-match animation float lives in the DEFAULT
@@ -1101,7 +1100,7 @@ val adRemovalPatch = bytecodePatch(
                 """.trimIndent()
                 runner.preflightSmali(guard, 6)
                 runner.addInstructions(0, guard)
-                println("FloatingPopupBlocker: matchFloatRunner case>=3 guarded ($caseField)")
+                println("FloatingPopupBlocker: matchFloatRunner ${classDef.type}->${runner.name} case>=3 guarded ($caseField)")
             }
         } ?: println("ANCHOR DRIFT WARNING: FloatingPopupBlocker matchFloatRunner (hm2) unresolved")
 
@@ -1165,10 +1164,11 @@ val adRemovalPatch = bytecodePatch(
             }
             check(candidates.size == 1) { "IntlVipCard bind signature cardinality ${candidates.size}" }
             candidates.forEach { bind ->
-                bind.preflightSmali(TOWN_TALES_SWIPE_DECK, 3)
+                bind.preflightSmali(TOWN_TALES_SWIPE_DECK, 4)
                 bind.addInstructions(0, TOWN_TALES_SWIPE_DECK)
+                println("TownTales OK: IntlVipCard bind ${classDef.type}->${bind.name} regs=${bind.implementation?.registerCount}")
             }
-        }
+        } ?: println("ANCHOR DRIFT WARNING: Town Tales intlVipCardRenderer (e_intl_vip_churnback) resolved 0 classes")
 
         // ── Promo-surface audit kills (Dec 2026) ──────────────────────────────────────────
         // Resolved relationally in PatchUtils (officialAdvertRenderer/cu0FloatHost + reuse of
@@ -1188,7 +1188,7 @@ val adRemovalPatch = bytecodePatch(
             }
             check(targets.size <= 1) { "hqf.b render cardinality ${targets.size}" }
             targets.forEach { it.addInstructions(0, RETURN_VOID) }
-            println("PromoAudit: officialAdvert hqf render voided (${targets.size})")
+            println("PromoAudit: officialAdvert render ${classDef.type}->${targets.firstOrNull()?.name} voided (${targets.size})")
         } ?: println("ANCHOR DRIFT WARNING: officialAdvertRenderer (hqf) unresolved")
 
         // cu0 decor-banner float family: all promo banners (g50/gaf/mc4/tw3/CoreBusinessServiceIml
@@ -1215,7 +1215,7 @@ val adRemovalPatch = bytecodePatch(
                 println("ANCHOR DRIFT WARNING: cu0FloatHost addView render method not found")
             } else {
                 render.addInstructions(0, RETURN_VOID)
-                println("PromoAudit: cu0 banner float render voided")
+                println("PromoAudit: banner float render ${classDef.type}->${render.name} voided")
             }
         } ?: println("ANCHOR DRIFT WARNING: cu0FloatHost (cu0) unresolved")
 
@@ -1239,7 +1239,7 @@ val adRemovalPatch = bytecodePatch(
             }
             check(gate.size <= 1) { "popQueue sgj display-gate cardinality ${gate.size}" }
             gate.forEach { it.addInstructions(0, RETURN_FALSE) }
-            println("PromoAudit: popQueue sgj display gate (m) return-false (${gate.size})")
+            println("PromoAudit: popQueue ${classDef.type} display gate ${gate.firstOrNull()?.name}(${gate.firstOrNull()?.parameterTypes?.joinToString(",")}) return-false (${gate.size})")
         } ?: println("ANCHOR DRIFT WARNING: popQueue display gate (zng) unresolved")
 
     }

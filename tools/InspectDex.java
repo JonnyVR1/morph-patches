@@ -35,6 +35,7 @@ public class InspectDex {
             System.err.println("       InspectDex <apk> --field <definingClass> <fieldName> [maxHits]");
             System.err.println("       InspectDex <apk> --list <classPrefix>");
             System.err.println("       InspectDex <apk> --full <classDescriptor> <methodName> [paramCount]");
+            System.err.println("       InspectDex <apk> --heads <class> <method> [<class> <method> ...]");
             System.exit(2);
         }
         File apk = new File(args[0]);
@@ -64,6 +65,12 @@ public class InspectDex {
             String methodFilter = args.length > 3 ? args[3] : null;
             Integer paramCount = args.length > 4 ? Integer.parseInt(args[4]) : null;
             dumpClass(args[2], methodFilter, Integer.MAX_VALUE, paramCount);
+        } else if (mode.equals("--heads")) {
+            // Batch first-instruction check: pairs of <classDescriptor> <methodName>, single load.
+            for (int i = 2; i + 1 < args.length; i += 2) {
+                System.out.println("==== HEAD " + args[i] + " " + args[i + 1] + " ====");
+                dumpClass(args[i], args[i + 1], 6, null);
+            }
         } else {
             String methodFilter = args.length > 2 && !args[2].isEmpty() ? args[2] : null;
             int maxInstr = args.length > 3 ? Integer.parseInt(args[3]) : 14;

@@ -320,30 +320,86 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 resolvedClasses["mockLocationFlag"] = classDef
             }
 
-            // likersFloatDispatcher (Ll/kbf; in 7.5.6.1): the top-of-swipe likers-float banner
-            // predicate ("X people liked you" / "See who likes me", O3 in the old layout) is now a
-            // packed-switch CASE inside this SHARED lambda dispatcher's call(Object)Object
-            // (new kbf(28) wired at CoreLikers.Q().filter(...), ddf:3596). There is no standalone
-            // O3 method anymore, so the old class-fingerprint-by-pref-key block was a silent no-op.
-            // Resolve the dispatcher by method+field SHAPE (instance call(Object)Object whose body
-            // reads BOTH CoreLikers$LikersTriggerBy.home_*_liker_float enum fields), never the class
-            // name (gotcha #17/#20). Pre-gate: kbf carries no anchor strings.
-            if ("likersFloatDispatcher" !in resolvedClasses &&
+            // 7.5.7 RETIRED: likersFloatDispatcher (Ll/kbf; in 7.5.6.1). The case-28 O3 predicate
+            // was inlined into the CoreLikers successor's call(Object)Object ternary (single
+            // home_total_liker_float ref per dispatcher — the >=2-shape resolver never matched, and
+            // the pill is dead at its sink anyway: AdRemovalPatch seeTipsFunnel -> Ll/sbf;->f0
+            // return-void covers BOTH feeds (kbf-guarded + yk9 raw bypass). Do NOT re-add: raw
+            // descriptor probes show "kbf" survives only as an UNRELATED class (name-reuse trap).
+            // The new 7.5.7 relational collectors below replace the retired hardcoded blocks
+            // (AGENTS §21); all pre-gate (the targets carry no anchor strings, gotcha #4).
+
+            // seeAnimBubble (Ll/gdj; in 7.5.7, Ll/bcj; in 7.5.6.1, upf0 in 7.5.4): the SEE_ANIM
+            // MagicBubble avatar bubble. Anchor: the ONLY class referencing the stable enum field
+            // MagicBubble.SEE_ANIM (grep-verified cardinality 1 in the 7.5.7 tree; gdj overrides
+            // l()/m() to return its group/id). o()I returns the display duration (5000ms).
+            // Exclude MagicBubble ITSELF — its own <clinit> field-loads SEE_ANIM and would
+            // otherwise win the first-match.
+            if ("seeAnimBubble" !in resolvedClasses &&
+                classDef.type != "Lcom/p1/mobile/putong/core/newui/home/bubble/MagicBubble;" &&
                 classDef.methods.any { m ->
-                    m.name == "call" &&
-                        m.returnType == "Ljava/lang/Object;" &&
-                        m.parameterTypes.size == 1 &&
-                        m.parameterTypes[0] == "Ljava/lang/Object;" &&
-                        !AccessFlags.STATIC.isSet(m.accessFlags) &&
-                        m.sharedCachedInstructions().count { instr ->
-                            instr is ReferenceInstruction &&
-                                (instr.reference as? FieldReference)?.definingClass ==
-                                    "Lcom/p1/mobile/putong/core/api/CoreLikers\$LikersTriggerBy;" &&
-                                (instr.reference as? FieldReference)?.name in
-                                    setOf("home_total_liker_float", "home_new_liker_float")
-                        } >= 2
+                    m.sharedCachedInstructions().any { instr ->
+                        instr is ReferenceInstruction &&
+                            (instr.reference as? FieldReference)?.let { ref ->
+                                ref.definingClass ==
+                                    "Lcom/p1/mobile/putong/core/newui/home/bubble/MagicBubble;" &&
+                                    ref.name == "SEE_ANIM"
+                            } == true
+                    }
                 }) {
-                resolvedClasses["likersFloatDispatcher"] = classDef
+                resolvedClasses["seeAnimBubble"] = classDef
+            }
+
+            // fakeMatchPage (Ll/wad; in 7.5.7, Ll/p9d; in 7.5.6.1): fake "She liked you" match page
+            // (Surface #9). Anchor: stable product/intent key "o_diamond_fake_auto_match"
+            // (grep-verified cardinality 1 in the 7.5.7 tree; the string lives in the public
+            // call(Object)V dispatcher — the patch voids ONLY the private (Object)V setup helper,
+            // never the dispatcher, per gotcha #20). The private helper carries the
+            // FAKE_MATCH_PAGE_* setup.
+            if ("fakeMatchPage" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.sharedCachedInstructions().any { instr ->
+                        instr is ReferenceInstruction && instr.reference is StringReference &&
+                            (instr.reference as StringReference).string == "o_diamond_fake_auto_match"
+                    }
+                }) {
+                resolvedClasses["fakeMatchPage"] = classDef
+            }
+
+            // newMeetBadgeBinder (Ll/dze; in 7.5.7, Ll/zxe; in 7.5.6.1): the Meet-section tab
+            // inflater that inflates NewMeetTabItemView (surface #10 99+ num_badge_tv). Anchor:
+            // method shape ()V with params (TabLayout$a, int) + a check-cast to the STABLE view
+            // class; never the obfuscated class name (zxe is an unrelated view subclass in 7.5.7).
+            if ("newMeetBadgeBinder" !in resolvedClasses &&
+                classDef.methods.any { m ->
+                    m.returnType == "V" &&
+                        m.parameterTypes == listOf(
+                            "Lcom/google/android/material/tabs/TabLayout\$a;", "I",
+                        ) &&
+                        m.sharedCachedInstructions().any { instr ->
+                            instr is ReferenceInstruction &&
+                                (instr.reference as? com.android.tools.smali.dexlib2.iface.reference.TypeReference)?.type ==
+                                    "Lcom/p1/mobile/putong/core/newui/newmeet/NewMeetTabItemView;"
+                        }
+                }) {
+                resolvedClasses["newMeetBadgeBinder"] = classDef
+            }
+
+            // seeEntryCard (Ll/x0a; in 7.5.7, Ll/a0a; in 7.5.6.1): the persistent See-entry list
+            // card "X people liked you" (surface #7). a0a is BottomSheetBehavior.a in 7.5.7
+            // (name reuse). Anchor: unique Pair-shape method (int,int,User) -> android.util.Pair
+            // (grep-verified cardinality 1; stable User + Pair types) + two no-arg instance
+            // CharSequence getters (e()/f()).
+            if ("seeEntryCard" !in resolvedClasses &&
+                classDef.methods.any {
+                    it.returnType == "Landroid/util/Pair;" &&
+                        it.parameterTypes == listOf("I", "I", TANTAN_USER_CLASS)
+                } &&
+                classDef.methods.count {
+                    it.returnType == "Ljava/lang/CharSequence;" && it.parameterTypes.isEmpty() &&
+                        !AccessFlags.STATIC.isSet(it.accessFlags)
+                } >= 2) {
+                resolvedClasses["seeEntryCard"] = classDef
             }
 
             // Mixed-content hardening candidates: every class calling WebSettings.setMixedContentMode.
@@ -1255,7 +1311,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
                 it.parameterTypes.size == 2 &&
                     it.parameterTypes[0] == "Lcom/p1/mobile/android/app/Act;" &&
                     it.parameterTypes[1] == "Z" &&
-                    it.returnType == "Ll/vpf;"
+                    it.returnType == RX_TYPE
             }) {
             resolvedClasses["profileCarouselAd"] = classDef
         }
@@ -1309,7 +1365,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
 
         if ("uxQuestionnaire" !in resolvedClasses && "/experience-questionnaire?scene=" in foundStrings &&
             classDef.methods.any { m ->
-                m.returnType == "Ll/vpf;" &&
+                m.returnType == RX_TYPE &&
                     m.containsExactString("/experience-questionnaire?scene=")
             }) {
             resolvedClasses["uxQuestionnaire"] = classDef
@@ -1551,30 +1607,12 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
             classDef.methods.any { it.parameterTypes.size == 1 && it.parameterTypes[0] == "Ljava/lang/Object;" && it.returnType == "V" }) {
             resolvedClasses["seePurchaseGuide"] = classDef
         }
-        if ("seeAnimBubbleV" !in resolvedClasses &&
-            classDef.methods.any { method ->
-                AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" &&
-                    method.parameterTypes.size == 2 &&
-                    method.parameterTypes[0].startsWith("Ll/") &&
-                    method.parameterTypes[1] == "Ll/kk3;" &&
-                    method.sharedCachedInstructions().any { instr ->
-                        instr is ReferenceInstruction &&
-                            (instr.reference as? FieldReference)?.name == "INTL_SEE_ANIM_BUBBLE"
-                    }
-            }) {
-            resolvedClasses["seeAnimBubbleV"] = classDef
-        }
-        if ("seeAnimBubbleM1" !in resolvedClasses &&
-            classDef.methods.any { method ->
-                method.returnType == "Z" && method.parameterTypes.size == 1 &&
-                    method.parameterTypes[0] == "Ll/kk3;" &&
-                    method.sharedCachedInstructions().any { instr ->
-                        instr is ReferenceInstruction &&
-                            (instr.reference as? FieldReference)?.name == "INTL_SEE_ANIM_BUBBLE"
-                    }
-            }) {
-            resolvedClasses["seeAnimBubbleM1"] = classDef
-        }
+        // 7.5.7 RETIRED: seeAnimBubbleV / seeAnimBubbleM1 (ddf.V / ddf.m1 in 7.5.6.1). In 7.5.7 the
+        // coordinator (Ll/hef;) builds gdj INLINE (gdjVar.h = CorePopLevel.INTL_SEE_ANIM_BUBBLE
+        // assignments only, no (TriggerBy)Z / (X,TriggerBy)V method exists — verified in hef.java
+        // :1804/:3016/:3044), so neither builder shape resolves. Coverage is unchanged: the bubble
+        // dies via seeAnimBubble (gdj.o()I duration -> 0, pre-gate collector above) plus the
+        // popQueue cpg enqueue voids + j(whj,Z)Z display gate in AdRemovalPatch.
         if ("repeatSuggestedCard" !in resolvedClasses &&
             "repeat suggested card" in foundStrings &&
             classDef.methods.any { it.parameterTypes.size == 1 && it.parameterTypes[0] == "Ljava/lang/Object;" && it.returnType == "V" }) {

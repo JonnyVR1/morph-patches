@@ -1,11 +1,18 @@
-param([Parameter(Mandatory=$true)][string]$token)
+param(
+    [Parameter(Mandatory = $true)][string]$token,
+    [Parameter(Mandatory = $true)][string]$version,   # e.g. 0.0.1-dev6
+    [string]$repo = 'JonnyVR1/morph-patches'
+)
 $ErrorActionPreference = 'Stop'
-$headers = @{ Authorization = "token $token" }
-$repo = 'JonnyVR1/morph-patches'
-$releaseId = '441228387'
-$apiBase = "https://api.github.com/repos/$repo/releases/$releaseId"
-$uploadBase = "https://uploads.github.com/repos/$repo/releases/$releaseId/assets"
-$targets = @('patches-0.0.1-dev2.mpp', 'patches-list.json', 'patches-bundle.json')
+$headers = @{ Authorization = "token $token"; Accept = 'application/vnd.github+json' }
+$tag = "v$version"
+$mpp = "patches/build/libs/patches-$version.mpp"
+if (-not (Test-Path $mpp)) { throw "missing $mpp - run :patches:repackMppWithPatchList first" }
+
+$release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers
+$apiBase = "https://api.github.com/repos/$repo/releases/$($release.id)"
+$uploadBase = "https://uploads.github.com/repos/$repo/releases/$($release.id)/assets"
+$targets = @("patches-$version.mpp", 'patches-list.json', 'patches-bundle.json')
 
 $assets = Invoke-RestMethod -Uri "$apiBase/assets?per_page=100" -Headers $headers
 foreach ($a in $assets) {
@@ -21,7 +28,7 @@ function Upload-Asset($file, $name, $ctype) {
     Write-Output ("UPLOADED " + $resp.name + " size=" + $resp.size + " state=" + $resp.state)
 }
 
-Upload-Asset 'patches\build\libs\patches-0.0.1-dev2.mpp' 'patches-0.0.1-dev2.mpp' 'application/octet-stream'
+Upload-Asset $mpp "patches-$version.mpp" 'application/octet-stream'
 Upload-Asset 'patches-list.json' 'patches-list.json' 'application/json'
 Upload-Asset 'patches-bundle.json' 'patches-bundle.json' 'application/json'
 

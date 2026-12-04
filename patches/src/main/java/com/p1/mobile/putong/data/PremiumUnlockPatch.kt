@@ -1856,13 +1856,16 @@ val premiumUnlockPatch = bytecodePatch(
         // - ConversationHeadIntlSeeItem.L()/K()/M() → return-void
 
         // Surface #7 (P0): See entry card — persistent list item showing "X people liked you" /
-        // "99+ people like you" with "Y people are online" subline. Killing e() (subtitle) and
-        // f() (title) to return empty CharSequence suppresses the text without breaking layout.
-        // Direct classDefByOrNull: a0a is stable in 7.5.6.1 (extends tjf, reads kk3.c via a()).
-        classDefByOrNull("Ll/a0a;")?.let { classDef ->
+        // "99+ people like you" with "Y people are online" subline. Killing the title/subtitle
+        // getters to return empty CharSequence suppresses the text without breaking layout.
+        // 7.5.7: resolved relationally as seeEntryCard (unique (int,int,User)Pair + 2 CharSequence
+        // getters; Ll/x0a; in 7.5.7, Ll/a0a; in 7.5.6.1 — a0a is BottomSheetBehavior.a now,
+        // name-reuse trap). Getters selected by SHAPE (instance, no-arg, CharSequence) — method
+        // names e/f are 7.5.7-current, not trusted.
+        resolver.getPremiumClass("seeEntryCard")?.let { classDef ->
+            var nulled = 0
             mutableClassDefBy(classDef).methods.forEach { method ->
-                if ((method.name == "e" || method.name == "f") &&
-                    method.returnType == "Ljava/lang/CharSequence;" &&
+                if (method.returnType == "Ljava/lang/CharSequence;" &&
                     method.parameterTypes.isEmpty() &&
                     !AccessFlags.STATIC.isSet(method.accessFlags)) {
                     val smali = """
@@ -1870,22 +1873,18 @@ val premiumUnlockPatch = bytecodePatch(
                         return-object v0
                     """
                     method.addInstructions(0, smali)
+                    nulled++
                 }
             }
-        }
+            if (nulled == 0) println("ANCHOR DRIFT WARNING: seeEntryCard ${classDef.type} has no ()CharSequence getters") else
+                println("SeeEntryCard OK: ${classDef.type} -> empty CharSequence ($nulled getters)")
+        } ?: println("ANCHOR DRIFT WARNING: seeEntryCard resolved 0 classes")
 
-        // Surface #2 (P1): See entry guide bubble — "X girls liked you!" animated bubble.
-        // Voiding ddf.m1(kk3)Z directly kills the builder. Direct classDefByOrNull: ddf is stable in 7.5.6.1.
-        classDefByOrNull("Ll/ddf;")?.let { classDef ->
-            mutableClassDefBy(classDef).methods.forEach { method ->
-                if (method.returnType == "Z" &&
-                    method.parameterTypes.size == 1 &&
-                    method.parameterTypes[0] == "Ll/kk3;" &&
-                    !AccessFlags.STATIC.isSet(method.accessFlags)) {
-                    method.addInstructions(0, RETURN_FALSE)
-                }
-            }
-        }
+        // 7.5.7 RETIRED: Surface #2 ddf.m1(kk3)Z block. Ll/ddf; is now an UNRELATED VerifyCode
+        // class (name reuse), and the 7.5.7 coordinator (Ll/hef;) exposes NO (LikersTriggerBy)Z
+        // builder (INTL_SEE_ANIM_BUBBLE appears only as inline gdjVar.h assignments — verified
+        // hef.java :1804/:3016/:3044). Surface covered upstream by UiCleanup seeAnimBubble
+        // (gdj duration -> 0) + AdRemoval popQueue (Ll/cpg;) enqueue voids + display gate.
 
 
         resolved["sja"]?.let { sjaClassDef ->

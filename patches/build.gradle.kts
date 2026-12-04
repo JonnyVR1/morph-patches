@@ -47,13 +47,23 @@ tasks {
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("util.ExtractApkSignatureKt")
         
-        // Use command line argument if provided, otherwise default to tantan-7.5.6.1.apk
+        // Use command line argument if provided, otherwise default to tantan-7.5.7-universal.apk
         val apkPath = if (project.hasProperty("apkPath")) {
             project.property("apkPath") as String
         } else {
-            rootProject.file("tantan-7.5.6.1.apk").absolutePath
+            rootProject.file("tantan-7.5.7-universal.apk").absolutePath
         }
         args = listOf(apkPath)
+    }
+
+    register<JavaExec>("mergeSplits") {
+        description = "Merge a split-APK bundle (base + split_config.*.apk) into one standalone APK"
+        classpath = sourceSets["main"].runtimeClasspath
+        mainClass.set("util.MergeSplitsKt")
+
+        val mergeIn = project.property("mergeIn") as String
+        val mergeOut = project.property("mergeOut") as String
+        args = listOf(mergeIn, mergeOut)
     }
 
     register<JavaExec>("generatePatchesList") {
@@ -73,7 +83,7 @@ tasks {
         dependsOn("buildAndroid", "generatePatchesList")
 
         doLast {
-            val mppFile = file("build/libs/patches-0.0.1-dev5.mpp")
+            val mppFile = file("build/libs/patches-0.0.1-dev6.mpp")
             val patchListFile = rootProject.file("patches-list.json")
 
             if (!mppFile.exists()) throw GradleException("mpp file not found: ${mppFile.absolutePath}")
@@ -122,9 +132,10 @@ tasks.register<JavaExec>("patchApk") {
     dependsOn("jar")
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.PatcherMainKt")
-    // Authoritative 7.5.6.1 target (versionCode 2756110) matching tantan-decompiled-7.5.6.1.
-    // 7.5.6.1 is the only supported version; local DEX verification uses this APK.
-    val apkFile = rootProject.file("tantan-7.5.6.1.apk")
+    // Authoritative 7.5.7 target (versionCode 2757010) matching tantan-decompiled-7.5.7.
+    // Universal APK (merged splits) — the split base alone has no lib/ entries (gotcha #2:
+    // arm64 native libs live ONLY in the config split; base-only patching ships a broken app).
+    val apkFile = rootProject.file("tantan-7.5.7-universal.apk")
     val outputApk = rootProject.file("tantan-premium-unlocked.apk")
     args = listOf(apkFile.absolutePath, outputApk.absolutePath)
 }
@@ -133,7 +144,7 @@ tasks.register<JavaExec>("signApk") {
     dependsOn("jar")
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.SignApkKt")
-    val inputApk = rootProject.file("tantan-7.5.6.1.apk")
+    val inputApk = rootProject.file("tantan-7.5.7-universal.apk")
     val outputApk = rootProject.file("tantan-signed.apk")
     args = listOf(inputApk.absolutePath, outputApk.absolutePath)
 }
