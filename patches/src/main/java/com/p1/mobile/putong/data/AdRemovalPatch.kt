@@ -1278,6 +1278,7 @@ val adRemovalPatch = bytecodePatch(
                         if-eqz v4, :vcf_done
                         invoke-interface {v3}, Ljava/util/Iterator;->next()Ljava/lang/Object;
                         move-result-object v8
+                        check-cast v8, Lcom/p1/mobile/putong/core/api/CoreSuggested${'$'}UserInfo;
                         iget-object v9, v8, Lcom/p1/mobile/putong/core/api/CoreSuggested${'$'}UserInfo;->virtualCardType:Lcom/p1/mobile/putong/core/data/VirtualCardType;
                         if-eqz v9, :vcf_next
                         invoke-virtual {v9}, Lcom/p1/mobile/putong/core/data/VirtualCardType;->ordinal()I
@@ -1296,7 +1297,7 @@ val adRemovalPatch = bytecodePatch(
                         :vcf_done
                         nop
                     """
-                    z0Method.preflightSmali(deckFilter, 21)
+                    z0Method.preflightSmali(deckFilter, 22)
                     z0Method.addInstructions(populateIdx + 1, deckFilter)
                     println("DeckVirtualCardFilter: injected at index ${populateIdx + 1} in ${classDef.type}->z0 (regs=${z0Method.implementation?.registerCount})")
                 } else {
