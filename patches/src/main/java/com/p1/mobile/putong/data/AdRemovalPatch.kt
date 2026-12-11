@@ -779,6 +779,15 @@ val adRemovalPatch = bytecodePatch(
             }
         }
 
+        classDefByOrNull("Lcom/p1/mobile/putong/core/ui/messages/imoperation/ImOperationEntryView;")?.let { classDef ->
+            val mutableClassDef = mutableClassDefBy(classDef)
+            val setPositionsMethods = mutableClassDef.methods.filter {
+                it.name == "setPositions" && it.returnType == "V"
+            }
+            check(setPositionsMethods.size == 1) { "ImOperationEntryView setPositions cardinality ${setPositionsMethods.size}" }
+            setPositionsMethods.forEach { it.addInstructions(0, RETURN_VOID) }
+        }
+
         // Kill the "smile/She'd like to chat with you" instant chat guide promo at the source.
         // The synthetic lambda creates a local_instant_chat_guide conversation in its call() method's
         // default case (b=1). Case 0 (b=0) updates messages — preserve it.
