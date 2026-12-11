@@ -434,7 +434,7 @@ dev7 ports every patchset 7.5.7 (2757010) → 7.5.8 (2758010). Target APK is `ta
 All anchor strings from §21 verified present in 7.5.8. Notable: `realShowBubble` remains a concatenated literal (`"realShowBubble realshow "`), `bubble_superlike_bubble` has cardinality 7 (resolved by compound anchor with `superlike_promotion_config` + J-shape).
 
 ### Pending blocks (carried forward, unchanged)
-- Deck-insert filters (`tq3`/`uu3`): still PENDING (swipe-break risk)
+- Deck-insert filters (`tq3`/`uu3`): **PARTIALLY RESOLVED** — empty virtual card filter implemented at `hef.z0` (instruction [28], 21 smali instructions). Filters 7 unmapped VirtualCardTypes (Unknown, SeeSuggestCard, FreeBoostIntroCard, FakeTimeLimit, OnlineMatchChatBootCard, OneMatchGuideCard, GreetGuideCard) that render as empty FrameLayouts. Full deck-insert filter (tq3/uu3 case surgery) still PENDING due to swipe-break risk.
 - aiChatCompanion: still unresolvable
 - Experimental voice-to-text: still server-gated
 

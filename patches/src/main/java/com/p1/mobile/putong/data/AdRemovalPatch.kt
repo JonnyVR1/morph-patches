@@ -1239,5 +1239,73 @@ val adRemovalPatch = bytecodePatch(
             println("PromoAudit: popQueue ${classDef.type} display gate ${gate.firstOrNull()?.name}(${gate.firstOrNull()?.parameterTypes?.joinToString(",")}) return-false (${gate.size})")
         } ?: println("ANCHOR DRIFT WARNING: popQueue display gate (zng) unresolved")
 
+        // ── Deck virtual-card filter (hef.z0) ──
+        // The static z0(hef, xcg)V method populates v5 (the card ArrayList) via x34.r,
+        // then adds it to kff.e before notifyDataSetChanged. Virtual cards with no renderer
+        // in the yef switch table (Unknown, SeeSuggestCard, FreeBoostIntroCard, FakeTimeLimit,
+        // OnlineMatchChatBootCard, OneMatchGuideCard, GreetGuideCard) render as empty
+        // FrameLayouts — bff.s() returns null, VirtualCard.setAdapter(null) inflates nothing.
+        // Filter v5 right after x34.r populates it (instruction [26]): iterate with an
+        // Iterator, check each item's virtualCardType against yef.a[ordinal] (0 = no renderer),
+        // remove if unmapped. Uses v3/v4/v8/v9/v10 as scratch (all free at injection point;
+        // v5 is the target list, v0/v1/v2/v6/v7/v11/v12 are live). 21 instructions, preflight-
+        // checked. Injected at index populateIdx+1 (after x34.r, before any v5 consumer).
+        resolver.getAdClass("homeCoordinator")?.let { classDef ->
+            val mutableClassDef = mutableClassDefBy(classDef)
+            val z0Method = mutableClassDef.methods.firstOrNull { m ->
+                m.name == "z0" && AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
+                    m.parameterTypes.size == 2 &&
+                    m.parameterTypes[0] == classDef.type &&
+                    m.parameterTypes[1].startsWith("L") &&
+                    !m.parameterTypes[1].startsWith("Ljava") &&
+                    !m.parameterTypes[1].startsWith("Landroid")
+            }
+            if (z0Method != null) {
+                val instructions = z0Method.implementation?.instructions?.toList() ?: emptyList()
+                val populateIdx = instructions.indexOfFirst { instr ->
+                    instr is ReferenceInstruction &&
+                        (instr.reference as? MethodReference)?.let { ref ->
+                            ref.definingClass == "Ll/x34;" && ref.name == "r"
+                        } == true
+                }
+                if (populateIdx >= 0) {
+                    val deckFilter = """
+                        invoke-virtual {v5}, Ljava/util/ArrayList;->iterator()Ljava/util/Iterator;
+                        move-result-object v3
+                        :vcf_loop
+                        invoke-interface {v3}, Ljava/util/Iterator;->hasNext()Z
+                        move-result v4
+                        if-eqz v4, :vcf_done
+                        invoke-interface {v3}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+                        move-result-object v8
+                        iget-object v9, v8, Lcom/p1/mobile/putong/core/api/CoreSuggested${'$'}UserInfo;->virtualCardType:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eqz v9, :vcf_next
+                        invoke-virtual {v9}, Lcom/p1/mobile/putong/core/data/VirtualCardType;->ordinal()I
+                        move-result v9
+                        sget-object v10, Ll/yef;->a:[I
+                        array-length v4, v10
+                        if-lt v9, v4, :vcf_check
+                        invoke-interface {v3}, Ljava/util/Iterator;->remove()V
+                        goto :vcf_next
+                        :vcf_check
+                        aget v4, v10, v9
+                        if-nez v4, :vcf_next
+                        invoke-interface {v3}, Ljava/util/Iterator;->remove()V
+                        :vcf_next
+                        goto :vcf_loop
+                        :vcf_done
+                        nop
+                    """
+                    z0Method.preflightSmali(deckFilter, 21)
+                    z0Method.addInstructions(populateIdx + 1, deckFilter)
+                    println("DeckVirtualCardFilter: injected at index ${populateIdx + 1} in ${classDef.type}->z0 (regs=${z0Method.implementation?.registerCount})")
+                } else {
+                    println("ANCHOR DRIFT WARNING: deckVirtualCardFilter x34.r call not found in z0")
+                }
+            } else {
+                println("ANCHOR DRIFT WARNING: deckVirtualCardFilter z0 method not found in ${classDef.type}")
+            }
+        } ?: println("ANCHOR DRIFT WARNING: deckVirtualCardFilter homeCoordinator unresolved")
+
     }
 }

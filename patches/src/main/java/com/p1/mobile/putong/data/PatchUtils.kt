@@ -1633,6 +1633,22 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
             }) {
             resolvedClasses["icebreakLimit"] = classDef
         }
+        // Deck virtual-card filter (hef.z0): the static method that populates kff.e before
+        // notifyDataSetChanged. Anchor: static (hef, xcg)V shape in the homeCoordinator class.
+        // Filters virtual cards with no renderer (Unknown, SeeSuggestCard, FreeBoostIntroCard,
+        // FakeTimeLimit, OnlineMatchChatBootCard, OneMatchGuideCard, GreetGuideCard) that render
+        // as empty FrameLayouts in the swipe deck.
+        if ("deckVirtualCardFilter" !in resolvedClasses &&
+            classDef.methods.any { m ->
+                m.name == "z0" && AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
+                    m.parameterTypes.size == 2 &&
+                    m.parameterTypes[0] == classDef.type &&
+                    m.parameterTypes[1].startsWith("L") &&
+                    !m.parameterTypes[1].startsWith("Ljava") &&
+                    !m.parameterTypes[1].startsWith("Landroid")
+            }) {
+            resolvedClasses["deckVirtualCardFilter"] = classDef
+        }
     }
 
     fun getAnalyticsClass(key: String): ClassDef? = resolvedClasses[key]
