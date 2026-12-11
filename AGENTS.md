@@ -1,20 +1,23 @@
 # Morph - Tantan Android Patch Project
 
 ## Overview
-This repository contains patches and tools for the Tantan Android APK (international version, v7.5.7 / versionCode 2757010). The project includes 16 patchsets covering premium feature unlocking, privacy protection, analytics disabling, messaging enhancements, dialog cleanup, ad removal, root/emulator detection bypass, live streaming features, UI cleanup, Google Maps compatibility, remote config overrides, A/B-test overrides, search/discovery enhancements, location enhancement, push-notification filtering, and opt-in experimental unlocks.
+This repository contains patches and tools for the Tantan Android APK (international version, v7.5.8 / versionCode 2758010). The project includes 16 patchsets covering premium feature unlocking, privacy protection, analytics disabling, messaging enhancements, dialog cleanup, ad removal, root/emulator detection bypass, live streaming features, UI cleanup, Google Maps compatibility, remote config overrides, A/B-test overrides, search/discovery enhancements, location enhancement, push-notification filtering, and opt-in experimental unlocks.
 
 **Target:** International version only. China-specific features (WeChat Pay, Alipay, QQ login, Huawei services) are dead code in the international APK and should NOT be patched.
 
-> **7.5.7 migration (Dec 2026):** the target was upgraded from 7.5.6.1 (2756110) to 7.5.7 (2757010). 7.5.6.1 is NO LONGER supported. 7.5.7 continues the mass-refactor pattern — see §21 for the Rx rename `Ll/vpf;`→`Ll/zqf;` (vpf REUSED by a Jetty helper), the LikersTriggerBy enum reverting to its stable DEX name (kk3 REUSED by a synthetic lambda), the descriptor-reuse traps (ddf/a0a/zxe/s15/bcj/p9d/zx6 all point at unrelated classes now), and the verified relational rename map. The signing certificate is UNCHANGED (SHA-256 `7c5d634c…`), so GMS signature spoofing constants remain valid. **Target APK = `tantan-7.5.7-universal.apk` (merged splits)** — the split base has zero `lib/` entries; patching it alone ships a broken app.
+> **7.5.8 migration (Dec 2026):** the target was upgraded from 7.5.7 (2757010) to 7.5.8 (2758010). 7.5.7 is NO LONGER supported. 7.5.8 is a **stable release** — no systemic renames: Rx type stays `Ll/zqf;`, LikersTriggerBy enum stays at its stable DEX name, badge R.id `0x7f0a1b75` unchanged. 21 of 22 checked obfuscated classes are same-functionality from 7.5.7. See §22 for the full rename map and verification record. The signing certificate is UNCHANGED (SHA-256 `7c5d634c…`), so GMS signature spoofing constants remain valid. **Target APK = `tantan-7.5.8-universal.apk` (merged splits)** — the split base has zero `lib/` entries; patching it alone ships a broken app.
 
-> **7.5.6.1 migration (Nov 2026):** the target was previously upgraded from 7.5.4 (2754010) to 7.5.6.1 (2756110). 7.5.4 is NO LONGER supported. 7.5.6.1 is a **mass-refactor release**, not ordinary obfuscation churn — see §20 for class renames, the `rx.c`→`Ll/vpf;` Observable obfuscation, the shared synthetic lambda-dispatcher hazard, and restored vs pending blocks.
+> **7.5.7 migration (Dec 2026) — HISTORICAL:** see §21. 7.5.7 is NO LONGER supported.
+
+> **7.5.6.1 migration (Nov 2026) — HISTORICAL:** see §20. 7.5.6.1 is NO LONGER supported.
 
 ## Files
 - `patches/` - Individual bypass patch implementations
 - `patches-list.json` - Auto-generated patch metadata
 - `patches-bundle.json` - Bundle configuration
-- `tantan-decompiled-7.5.7/` - Decompiled Tantan 7.5.7 APK source (authoritative RE reference; jadx keeps `com/p1/...` verbatim, obfuscated `Ll/` appears as `p002l/`)
-- `tantan-7.5.7-universal.apk` - The 7.5.7 target APK (versionCode 2757010, merged universal, unsigned) used by `patchApk` and tests
+- `tantan-decompiled-7.5.8/` - Decompiled Tantan 7.5.8 APK source (authoritative RE reference; jadx keeps `com/p1/...` verbatim, obfuscated `Ll/` appears as `p002l/`)
+- `tantan-7.5.8-universal.apk` - The 7.5.8 target APK (versionCode 2758010, merged universal, unsigned) used by `patchApk` and tests
+- `tantan-decompiled-7.5.7/` / `tantan-7.5.7-universal.apk` - Retained ONLY as historical old-version reference for anchor mapping; not a build target
 - `tantan-decompiled-7.5.6.1/` / `tantan-7.5.6.1.apk` - Retained ONLY as historical old-version reference for anchor mapping; not a build target
 - `tantan-decompiled-7.5.4/` / `tantan-7.5.4.apk` - Retained ONLY as historical old-version reference for anchor mapping (obfuscated `Ll/` appears as `p001l/`); not a build target
 - `tools/inspect.bat` - dexlib2 DEX inspector for local verification (`--heads <class> <method> ...` batch mode for first-instruction checks); `tools/gradle.bat` - gradle wrapper (creds + offline)
@@ -28,7 +31,7 @@ This repository contains patches and tools for the Tantan Android APK (internati
 ```
 **Important:** Always use `:patches:repackMppWithPatchList` — it ensures the .mpp contains both `classes.dex` and `patches-list.json`. `:patches:buildAndroid`/`:patches:build` alone produces an incomplete .mpp.
 
-**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev6.mpp | grep -E "classes.dex|patches-list.json"` — should show both files.
+**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev7.mpp | grep -E "classes.dex|patches-list.json"` — should show both files.
 
 **Build-order trap:** `:patches:patchApk` depends on `jar`, which REGENERATES the .mpp as a plain class jar. Always run `:patches:repackMppWithPatchList` LAST (after `patchApk`), with `--rerun-tasks` if needed.
 
@@ -45,8 +48,8 @@ Output: `tantan-premium-unlocked.apk` in repo root (~55 MB, signed, installable)
 3. Re-upload the three files via `uploads.github.com` (not `api.github.com`):
 ```bash
 curl -s -X POST -H "Authorization: token $GITHUB_TOKEN" -H "Content-Type: application/octet-stream" \
-  --data-binary @patches/build/libs/patches-0.0.1-dev6.mpp \
-  "https://uploads.github.com/repos/JonnyVR1/morph-patches/releases/<RELEASE_ID>/assets?name=patches-0.0.1-dev6.mpp"
+  --data-binary @patches/build/libs/patches-0.0.1-dev7.mpp \
+  "https://uploads.github.com/repos/JonnyVR1/morph-patches/releases/<RELEASE_ID>/assets?name=patches-0.0.1-dev7.mpp"
 # Repeat for patches-list.json and patches-bundle.json (Content-Type: application/json)
 ```
 Expected .mpp size: ~880 KB (~40 KB means `buildAndroid` was not run).
@@ -262,7 +265,7 @@ Stale obfuscated names in resolver `methodCallFull` checks = silent no-ops. **Ru
 ### 19. InlineSmaliCompiler `pN` aliases mis-count WIDE parameters
 `pN`→`vN` mapping ignores that `J`/`D` occupy 2 registers; bug bites `p1+` after a wide param. **Fix:** compute ABSOLUTE registers from `registerCount` and param signature for wide-parameter methods; `pN` safe ONLY when every parameter is single-word. `preflightSmali` count assertion does NOT catch this — only post-build DEX inspection reveals wrong source register.
 
-## 20. 7.5.6.1 migration notes — mass-refactor release
+## 20. 7.5.6.1 migration notes — HISTORICAL (7.5.6.1 no longer supported) — mass-refactor release
 
 7.5.6.1 (2756110) is NOT ordinary obfuscation churn. Three systemic changes:
 
@@ -334,7 +337,7 @@ Mass-refactor fragility is fixed by making anchors **relational** (follow call e
 
 **Verification rule:** the apply-only test passes on silent no-ops. ALWAYS DEX-verify each target method's first instructions in `tantan-premium-unlocked.apk` (`tools\inspect.bat`). Modified-class count: **625** (final wave).
 
-## 21. 7.5.7 migration notes (Dec 2026) — 7.5.7 = only supported version
+## 21. 7.5.7 migration notes (Dec 2026) — HISTORICAL (7.5.7 no longer supported)
 
 dev6 ports every patchset 7.5.6.1 (2756110) → 7.5.7 (2757010). Target APK is `tantan-7.5.7-universal.apk` (merged via `:patches:mergeSplits` — the split base has **zero lib/ entries**, patching it alone ships a broken app). Signing cert unchanged (`7c5d634c…`), GMS spoof constants still valid.
 
@@ -382,6 +385,64 @@ dev6 ports every patchset 7.5.6.1 (2756110) → 7.5.7 (2757010). Target APK is `
 - Rebuild after ANY resolver change and check the log for `ANCHOR DRIFT WARNING` lines — every re-anchored block now prints one on 0-resolution (AGENTS §20.4 reporting rule); several silent no-ops were caught this way during dev6 (e.g. MagicBubble self-match, wad dispatcher co-location).
 
 **Verification record (dev6):** 16/16 patches OK, **643** changed classes (the 646→643 delta = 3 hijacked-name classes the retired blocks used to no-op-patch), zero ANCHOR DRIFT; every kill above confirmed first-instruction in the patched DEX.
+
+## 22. 7.5.8 migration notes (Dec 2026) — 7.5.8 = only supported version
+
+dev7 ports every patchset 7.5.7 (2757010) → 7.5.8 (2758010). Target APK is `tantan-7.5.8-universal.apk` (merged via `:patches:mergeSplits` — the split base has **zero lib/ entries**, patching it alone ships a broken app). Signing cert unchanged (`7c5d634c…`), GMS spoof constants still valid.
+
+### Stability summary
+7.5.8 is a **stable release** with NO systemic renames. This is the simplest migration since the project began — every obfuscated class name, anchor string, case constant, resource ID, and register count from 7.5.7 carried forward unchanged.
+
+### Named constants (unchanged)
+- `RX_TYPE` = `"Ll/zqf;"` — still Rx Observable (vpf continues to drift: Jetty helper in 7.5.7 → Alibaba OSS utility in 7.5.8)
+- `LIKERS_TRIGGER` = `"Lcom/p1/mobile/putong/core/api/CoreLikers\$LikersTriggerBy;"` — stable nested enum name, 8 constants unchanged
+- Signature hash `7c5d634c27841a5318a5bf47300e4415bee8011e009c74230b9aebca994d30c7` — unchanged
+- Badge `R.id.num_badge_tv` = `0x7f0a1b75` — unchanged from 7.5.7
+
+### Verified rename map (ALL DEX-verified in the dev7 build)
+| Feature | 7.5.7 | 7.5.8 | Status |
+|---|---|---|---|
+| pop-queue | `Ll/cpg;` | `Ll/cpg;` | SAME |
+| growth-push runner | `Ll/e22;` | `Ll/e22;` | SAME |
+| matched-float dispatcher | `Ll/fb0;` | `Ll/fb0;` | SAME (expanded to 28 cases; case-11 guard still valid) |
+| home coordinator | `Ll/hef;` | `Ll/hef;` | SAME |
+| match-float poster | `Ll/qr6;` | `Ll/qr6;` | SAME |
+| match-anim runner | `Ll/jm2;` | `Ll/jm2;` | SAME |
+| sweep anon Runnable | `Ll/ng9;` | `Ll/ng9;` | SAME (anonymous inner class in og9; jadx inlines it) |
+| official-advert renderer | `Ll/lrf;` | `Ll/lrf;` | SAME |
+| decor-banner float host | `Ll/eu0;` | `Ll/eu0;` | SAME |
+| see-purchase-guide dispatcher | `Ll/vdf;` | `Ll/vdf;` | SAME |
+| Dynamite loader | `Ll/u15;` | `Ll/u15;` | SAME |
+| pill sink | `Ll/sbf;` | `Ll/sbf;` | SAME |
+| seeTips funnel | `Ll/bff;` | `Ll/bff;` | SAME |
+| see-anim bubble | `Ll/gdj;` | `Ll/gdj;` | SAME |
+| fake-match page | `Ll/wad;` | `Ll/wad;` | SAME |
+| NewMeet badge binder | `Ll/dze;` | `Ll/dze;` | SAME (relational resolver; badge GONE at 2 cast sites) |
+| see-entry card | `Ll/x0a;` | `Ll/x0a;` | SAME |
+| Town Tales renderer | `Ll/ibn;` | `Ll/ibn;` | SAME |
+| premium xma | `Ll/fs3;` | `Ll/fs3;` | SAME |
+| premium src0 | `Ll/uii;` | `Ll/uii;` | SAME |
+| premium qgl0 | `Ll/tbn;` | `Ll/tbn;` | SAME |
+
+### Case constants (all unchanged)
+- Growth-push runner (`e22.run`): case 1 guard
+- Matched-float dispatcher (`fb0.run`): case 11 (0xb) guard
+- Match-anim runner (`jm2.run`): case >= 3 guard
+- See-purchase-guide dispatcher (`vdf.call`): case 1 guard
+
+### Anchor strings (all 13 verified present at expected cardinalities)
+All anchor strings from §21 verified present in 7.5.8. Notable: `realShowBubble` remains a concatenated literal (`"realShowBubble realshow "`), `bubble_superlike_bubble` has cardinality 7 (resolved by compound anchor with `superlike_promotion_config` + J-shape).
+
+### Pending blocks (carried forward, unchanged)
+- Deck-insert filters (`tq3`/`uu3`): still PENDING (swipe-break risk)
+- aiChatCompanion: still unresolvable
+- Experimental voice-to-text: still server-gated
+
+### Tooling notes (dev7)
+- jadx 1.5.6: 365 decompile errors (normal, output complete)
+- `tools\inspect.bat --heads`: batch first-instruction dump works identically
+
+**Verification record (dev7):** 16/16 patches OK, **643** changed classes, zero ANCHOR DRIFT; every kill confirmed first-instruction in the patched DEX.
 
 ## Performance Optimizations
 

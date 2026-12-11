@@ -24,15 +24,15 @@ internal const val TANTAN_USER_CLASS = "Lcom/p1/mobile/putong/data/User;"
 
 /**
  * Dex type of the Rx Observable/Single. Renamed each major refactor:
- * `Lrx/c;` (7.5.4) -> `Ll/vpf;` (7.5.6.1) -> `Ll/zqf;` (7.5.7).
- * Old names get REUSED for unrelated classes in later releases (vpf is a Jetty
- * HTTP helper in 7.5.7), so never trust descriptor presence alone as identity proof.
+ * `Lrx/c;` (7.5.4) -> `Ll/vpf;` (7.5.6.1) -> `Ll/zqf;` (7.5.7, 7.5.8).
+ * Old names get REUSED for unrelated classes in later releases (vpf is an Alibaba
+ * OSS utility in 7.5.8), so never trust descriptor presence alone as identity proof.
  */
 internal const val RX_TYPE = "Ll/zqf;"
 
 /**
- * Dex descriptor of the `CoreLikers.LikersTriggerBy` enum. Stable in 7.5.4 and 7.5.7;
- * obfuscated to `Ll/kk3;` in 7.5.6.1 (kk3 itself was reused by a synthetic lambda in 7.5.7).
+ * Dex descriptor of the `CoreLikers.LikersTriggerBy` enum. Stable in 7.5.4, 7.5.7, and 7.5.8;
+ * obfuscated to `Ll/kk3;` in 7.5.6.1 (kk3 itself was reused by a synthetic lambda in 7.5.7+).
  * Note the `\$` escape: Kotlin string templates would otherwise swallow `$LikersTriggerBy`.
  */
 internal const val LIKERS_TRIGGER = "Lcom/p1/mobile/putong/core/api/CoreLikers\$LikersTriggerBy;"
@@ -52,9 +52,9 @@ internal val tantanCompatibility = Compatibility(
     ),
     targets = listOf(
         AppTarget(
-            version = "7.5.7",
-            versionCode = 2757010,
-            description = "Tested on 7.5.7",
+            version = "7.5.8",
+            versionCode = 2758010,
+            description = "Tested on 7.5.8",
         )
     )
 )

@@ -934,6 +934,8 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         // BOTH strings "fake_conversation_local_instant_chat_conversation" AND "local_instant_chat_guide"
         // in the SAME class, plus iput-object to Conversation.convType field.
         // The creator sets conversation.convType = "local_instant_chat_guide"; the deleter only queries it.
+        // CRITICAL: exclude mega-dispatchers (i93) that handle multiple fake conversation types.
+        // The focused creator has ONLY the instant-chat strings, not other types like "fake_conversation_greeting".
         val classStrings = classDef.methods.flatMap { m -> 
             m.implementation?.instructions?.filterIsInstance<ReferenceInstruction>()
                 ?.mapNotNull { (it.reference as? StringReference)?.string } ?: emptyList()
@@ -941,6 +943,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         if ("instantChatGuide" !in resolvedClasses && 
             "fake_conversation_local_instant_chat_conversation" in classStrings && 
             "local_instant_chat_guide" in classStrings &&
+            "fake_conversation_greeting" !in classStrings &&
             hasConvNew_ &&
             classDef.methods.any { m -> m.implementation?.instructions?.any { instr ->
                 instr is ReferenceInstruction && (instr.reference as? FieldReference)?.let {

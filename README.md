@@ -1,7 +1,7 @@
 # Morph Patches
 
 ## Overview
-Custom Morphe bytecode patches for multiple Android apps. Patches are bundled as `.mpp` files and applied directly to an app's APK. Currently includes Tantan premium bypass patches; more apps can be added over time (see [Adding support for a new app](#adding-support-for-a-new-app) below).
+Custom Morphe bytecode patches for Tantan Android (international version). Patches are bundled as `.mpp` files and applied directly to the APK via [Morphe Manager](https://github.com/MorpheApp).
 
 ## Installation (Morphe Manager)
 Add this repo as a patch bundle source in Morphe Manager using:
@@ -10,83 +10,56 @@ https://raw.githubusercontent.com/JonnyVR1/morph-patches/main/patches-bundle.jso
 ```
 
 ## Version Compatibility
-| App | Package | Version |
-|-----|---------|---------|
-| Tantan | `com.p335p1.mobile.putong` | 7.2.9 |
+| App | Package | Version | Version Code |
+|-----|---------|---------|-------------|
+| Tantan | `com.tantantribe.tribe` | 7.5.8 | 2758010 |
 
-## Patches (13 total)
+## Patches (16 total)
 
-### Settings Patches (4)
-| Patch | Method | Effect |
-|-------|--------|--------|
-| SettingsSupremePartner | `Settings.isSupremePartner()` | Returns `true` |
-| SettingsPlatinum | `Settings.isPlatinum()` | Returns `true` |
-| SettingsODiamond | `Settings.userIsODiamond()` | Returns `true` |
-| SettingsDisableAds | `Settings.personalizeAdsSuggest()` | Returns `false` |
-
-### User Patches (9)
-| Patch | Method | Effect |
-|-------|--------|--------|
-| UserIsVip | `User.isVIP()` | Returns `true` |
-| UserIsSVIP | `User.isSVIP()` | Returns `true` |
-| UserIsUltraPremium | `User.isUltraPremium()` | Returns `true` |
-| UserIsSupremePartner | `User.isSupremePartner()` | Returns `true` |
-| UserIsPlatinum | `User.isPlatinum()` | Returns `true` |
-| UserIsODiamond | `User.isODiamond()` | Returns `true` |
-| UserIsMembership | `User.isMembership()` | Returns `true` |
-| UserIsMembershipUsed | `User.isMembershipUsed()` | Returns `true` |
-| UserIsVipExpired | `User.isVIPExpired()` | Returns `false` |
+| Patch | Description |
+|-------|-------------|
+| Premium Unlock | Tier status, privilege gates, subscription validation, daily limits, ad removal, boost count, search filters, VIP badge, O-Diamond, purchase gate, swipe rate limit |
+| Privacy Controls | Hide from nearby, visitor footprint, mysterious mode, nearby people privileges |
+| Messaging Enhancement | Message limits, pin chat, voice/video calls, typing indicator, visitor limits, buzz toggles, telepathy reply-length, voice 60s cap |
+| Analytics Disable | FoxStatistics, Fox uploaders, OAID, GAID, OneID, GA4, FB auto-events, push tracking, xlog, Beatles, Firebase Sessions, AppsFlyer, CleverTap |
+| Dialog Cleanup | OMS gate, creator-level backstops, recall-match popup, UX questionnaire, post-swipe suggesters |
+| GMS Compatibility | Signature spoofing, Maps auth header injection, MicroG support, GMS availability bypass |
+| Ad Removal | Nav bar banners, native feed ads, live streaming ads, floating promo popups, Town Tales casual-game promo, conversation-list fake promo cells, 2-line liked-you pill, official-advert, decor-banner floats |
+| Privacy Enhancement | Root/emulator detection bypass, ShuMeng SDK block, package enumeration prevention, screenshot warning, contacts upload block, clipboard invite reads, MK bridge app enumeration, WebView mixed-content hardening |
+| Location Enhancement | Distance gate, GPS re-fetch throttle, mock-location flag zero |
+| Push Notification Filter | Single posting choke point, keep/block lists by intent |
+| Experimental Unlock (OPT-IN) | Voice-to-text flag, buzz prolong count, AI chat companion gate, fake-GPS blacklist |
+| UI Cleanup | Guides, banners, stickers, decorations, AI prompts, superlike upsell bubbles, 2-line likers-float banner, see-anim avatar bubble, NewMeet 99+ badge |
+| AB Test Override | A/B bucket overrides via q.t j0 map |
+| Remote Config Override | Config overrides via provider hooks |
+| Search Discovery | Search/discovery enhancements |
+| Live Streaming | Live streaming features |
 
 > A full, authoritative patch listing is auto-generated in [`patches-list.json`](./patches-list.json).
-
-## Adding support for a new app
-
-Each app's patches should live under `patches/src/main/java/<app's actual obfuscated package name>/`, matching the real bytecode package of the target APK (do not rename it to something generic — it must match the classes being patched). Organize patches one file per feature area, e.g.:
-
-```
-patches/src/main/java/<app package>/
-├── SettingsPatches.kt
-├── UserPatches.kt
-└── ...
-```
-
-Compatibility (target app package + version) should be declared via a shared `Compatibility` constant per app, referenced by each patch in that app's package. See the existing `com/p335p1/mobile/putong/data/` patches (Tantan) as a reference implementation.
 
 ## Building
 
 ### Prerequisites
 - Java 17+
-- Android SDK with build-tools
+- GitHub credentials (for offline Gradle cache)
 
 ### Build Commands
 ```bash
-# Build the patch bundle
-./gradlew :patches:jar
+# Build the patch bundle with DEX bytecode and metadata (RECOMMENDED)
+tools\gradle.bat :patches:repackMppWithPatchList
+
+# Local patch test (applies patches to target APK)
+tools\gradle.bat :patches:patchApk
+# Output: tantan-premium-unlocked.apk
 
 # Run tests
-./gradlew :patches:test
-
-# Build and apply patches to APK
-./gradlew :patches:patchApk
-# Output: tantan-premium-unlocked.apk
+tools\gradle.bat :patches:test
 ```
 
-### Apply Patches Manually
+### Target APK
+The target is `tantan-7.5.8-universal.apk` (merged universal from splits). The split base alone has no `lib/` entries — patching it alone ships a broken app. Merge with:
 ```bash
-# After building the bundle
-java -cp "patches/build/libs/patches-1.0.0.mpp:patches/build/libs/*" \
-  app.morphe.PatcherMainKt <input.apk> <output.apk>
-```
-
-## Publishing to GitHub Packages
-
-```bash
-# Set credentials
-export GITHUB_ACTOR=your-username
-export GITHUB_TOKEN=your-token
-
-# Publish
-./gradlew :patches:publish
+tools\gradle.bat :patches:mergeSplits -PmergeIn=tantan-7.5.8-splits -PmergeOut=tantan-7.5.8-universal.apk
 ```
 
 ## Project Structure
@@ -96,12 +69,17 @@ morph-patches/
 │   ├── src/main/java/
 │   │   ├── app/morphe/
 │   │   │   ├── PatcherMain.kt        # CLI entry point
-│   │   │   └── PatchRegistry.kt      # Patch collection
-│   │   └── com/p335p1/mobile/putong/data/   # Tantan patches
-│   │       ├── SettingsPatches.kt    # 4 settings patches
-│   │       └── UserPatches.kt        # 9 user patches
+│   │   │   └── PatchRegistry.kt      # Patch collection (16 patches)
+│   │   └── com/p1/mobile/putong/data/   # Tantan patches
+│   │       ├── Constants.kt          # Version targets, type constants
+│   │       ├── PatchUtils.kt         # Unified class resolver
+│   │       ├── PremiumUnlockPatch.kt
+│   │       ├── AdRemovalPatch.kt
+│   │       ├── UiCleanupPatch.kt
+│   │       └── ...                   # 13 more patch files
 │   └── build.gradle.kts
-├── patches-bundle.json
-├── patches-list.json
+├── patches-bundle.json               # Morphe Manager bundle metadata
+├── patches-list.json                 # Auto-generated patch listing
+├── AGENTS.md                         # Technical reference (anchors, gotchas)
 └── README.md
 ```

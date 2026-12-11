@@ -780,20 +780,17 @@ val adRemovalPatch = bytecodePatch(
         }
 
         // Kill the "smile/She'd like to chat with you" instant chat guide promo at the source.
-        // The y93 synthetic lambda creates a local_instant_chat_guide conversation in its call() method's
-        // default case (b=1). Case 0 (b=0) updates messages â€” preserve it.
-        // Hardcoded class name for reliability â€” resolver was matching wrong class (h93 instead of y93).
-        // 7.5.7: y93 VERIFIED intact (implements wl, int field b, call()V, guide in default case).
-        // Identity assertion on the case field + drift warnings against future name reuse.
-        classDefByOrNull("Ll/y93;")?.let { classDef ->
-            val hasCaseField = classDef.fields.any { it.name == "b" && it.type == "I" }
-            if (!hasCaseField) {
-                println("ANCHOR DRIFT WARNING: Ll/y93; has no int b field - name reuse? skipped")
-            } else {
-                val callMethod = mutableClassDefBy(classDef).methods.firstOrNull {
-                    it.name == "call" && it.parameterTypes.isEmpty() && it.returnType == "V"
-                }
-                if (callMethod != null) {
+        // The synthetic lambda creates a local_instant_chat_guide conversation in its call() method's
+        // default case (b=1). Case 0 (b=0) updates messages — preserve it.
+        // Resolved relationally via instantChatGuide key (4-part anchor: both strings +
+        // Conversation.new_() call + convType field reference — distinguishes creator from deleter).
+        resolver.getAdClass("instantChatGuide")?.let { classDef ->
+            val callMethod = mutableClassDefBy(classDef).methods.firstOrNull {
+                it.name == "call" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            }
+            if (callMethod != null) {
+                val caseField = classDef.fields.firstOrNull { it.name == "b" && it.type == "I" }
+                if (caseField != null) {
                     callMethod.addInstructions(0, """
                         iget v0, p0, ${classDef.type}->b:I
                         if-eqz v0, :morph_instant_chat_continue
@@ -801,9 +798,9 @@ val adRemovalPatch = bytecodePatch(
                         :morph_instant_chat_continue
                         nop
                     """)
-                } else println("ANCHOR DRIFT WARNING: Ll/y93; has no call()V method")
-            }
-        } ?: println("ANCHOR DRIFT WARNING: Ll/y93; unresolved - instant-chat guide creator renamed")
+                } else println("ANCHOR DRIFT WARNING: instantChatGuide ${classDef.type} has no int b field")
+            } else println("ANCHOR DRIFT WARNING: instantChatGuide ${classDef.type} has no call()V method")
+        } ?: println("ANCHOR DRIFT WARNING: instantChatGuide resolved 0 classes")
 
         // â”€â”€ Swipe deck virtual-card insertion filters â”€â”€
         // Every ad/promo card in the swipe deck is a "virtual card" (id == "VirtualCard").

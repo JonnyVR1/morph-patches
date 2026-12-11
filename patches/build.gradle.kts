@@ -47,11 +47,11 @@ tasks {
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("util.ExtractApkSignatureKt")
         
-        // Use command line argument if provided, otherwise default to tantan-7.5.7-universal.apk
+        // Use command line argument if provided, otherwise default to tantan-7.5.8-universal.apk
         val apkPath = if (project.hasProperty("apkPath")) {
             project.property("apkPath") as String
         } else {
-            rootProject.file("tantan-7.5.7-universal.apk").absolutePath
+            rootProject.file("tantan-7.5.8-universal.apk").absolutePath
         }
         args = listOf(apkPath)
     }
@@ -83,7 +83,7 @@ tasks {
         dependsOn("buildAndroid", "generatePatchesList")
 
         doLast {
-            val mppFile = file("build/libs/patches-0.0.1-dev6.mpp")
+            val mppFile = file("build/libs/patches-0.0.1-dev7.mpp")
             val patchListFile = rootProject.file("patches-list.json")
 
             if (!mppFile.exists()) throw GradleException("mpp file not found: ${mppFile.absolutePath}")
@@ -132,10 +132,10 @@ tasks.register<JavaExec>("patchApk") {
     dependsOn("jar")
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.PatcherMainKt")
-    // Authoritative 7.5.7 target (versionCode 2757010) matching tantan-decompiled-7.5.7.
+    // Authoritative 7.5.8 target (versionCode 2758010) matching tantan-decompiled-7.5.8.
     // Universal APK (merged splits) — the split base alone has no lib/ entries (gotcha #2:
     // arm64 native libs live ONLY in the config split; base-only patching ships a broken app).
-    val apkFile = rootProject.file("tantan-7.5.7-universal.apk")
+    val apkFile = rootProject.file("tantan-7.5.8-universal.apk")
     val outputApk = rootProject.file("tantan-premium-unlocked.apk")
     args = listOf(apkFile.absolutePath, outputApk.absolutePath)
 }
@@ -144,7 +144,17 @@ tasks.register<JavaExec>("signApk") {
     dependsOn("jar")
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.SignApkKt")
-    val inputApk = rootProject.file("tantan-7.5.7-universal.apk")
-    val outputApk = rootProject.file("tantan-signed.apk")
-    args = listOf(inputApk.absolutePath, outputApk.absolutePath)
+    
+    // Use command line properties if provided, otherwise default to 7.5.8
+    val inputApk = if (project.hasProperty("apkIn")) {
+        project.property("apkIn") as String
+    } else {
+        rootProject.file("tantan-7.5.8-universal.apk").absolutePath
+    }
+    val outputApk = if (project.hasProperty("apkOut")) {
+        project.property("apkOut") as String
+    } else {
+        rootProject.file("tantan-signed.apk").absolutePath
+    }
+    args = listOf(inputApk, outputApk)
 }
