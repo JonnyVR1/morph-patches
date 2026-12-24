@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/JonnyVR1/morph-patches/main/patches-bundle.jso
 ## Version Compatibility
 | App | Package | Version | Version Code |
 |-----|---------|---------|-------------|
-| Tantan | `com.tantantribe.tribe` | 7.5.8 | 2758010 |
+| Tantan | `com.tantantribe.tribe` | 7.5.9 | 2759010 |
 
 ## Patches (16 total)
 
@@ -57,9 +57,9 @@ tools\gradle.bat :patches:test
 ```
 
 ### Target APK
-The target is `tantan-7.5.8-universal.apk` (merged universal from splits). The split base alone has no `lib/` entries — patching it alone ships a broken app. Merge with:
+The target is `tantan-7.5.9-universal.apk` (merged universal from splits). The split base alone has no `lib/` entries — patching it alone ships a broken app. Merge with:
 ```bash
-tools\gradle.bat :patches:mergeSplits -PmergeIn=tantan-7.5.8-splits -PmergeOut=tantan-7.5.8-universal.apk
+tools\gradle.bat :patches:mergeSplits -PmergeIn=tantan-7.5.9-splits -PmergeOut=tantan-7.5.9-universal.apk
 ```
 
 ## Project Structure

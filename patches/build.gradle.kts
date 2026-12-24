@@ -47,7 +47,7 @@ tasks {
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("util.ExtractApkSignatureKt")
         
-        // Use command line argument if provided, otherwise default to tantan-7.5.8-universal.apk
+        // Use command line argument if provided, otherwise default to tantan-7.5.9-universal.apk
         val apkPath = if (project.hasProperty("apkPath")) {
             project.property("apkPath") as String
         } else {
@@ -145,7 +145,7 @@ tasks.register<JavaExec>("signApk") {
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.SignApkKt")
     
-    // Use command line properties if provided, otherwise default to 7.5.8
+    // Use command line properties if provided, otherwise default to 7.5.9
     val inputApk = if (project.hasProperty("apkIn")) {
         project.property("apkIn") as String
     } else {
