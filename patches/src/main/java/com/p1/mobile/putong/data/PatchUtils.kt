@@ -219,8 +219,7 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
         "Lcom/p1/mobile/putong/data/User;.isSupremePartnerOpenMystery",
         "Lcom/p1/mobile/putong/data/User;.isHideIconFromSVipWithMe",
         "Lcom/p1/mobile/putong/ab/IntlCountryCodeController;.f",
-        "Ll/hkd0;.b", "Ll/hkd0;.d", "Ll/hkd0;.e", "Ll/hkd0;.j",
-        "Ll/mv6;.S0", "Ll/gxe0;.G"
+        "Ll/mv6;.a"
     )
     
     private val allAnchorStrings = analyticsAnchors + 

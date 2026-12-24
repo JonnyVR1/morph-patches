@@ -51,7 +51,7 @@ tasks {
         val apkPath = if (project.hasProperty("apkPath")) {
             project.property("apkPath") as String
         } else {
-            rootProject.file("tantan-7.5.8-universal.apk").absolutePath
+            rootProject.file("tantan-7.5.9-universal.apk").absolutePath
         }
         args = listOf(apkPath)
     }
@@ -83,7 +83,7 @@ tasks {
         dependsOn("buildAndroid", "generatePatchesList")
 
         doLast {
-            val mppFile = file("build/libs/patches-0.0.1-dev7.mpp")
+            val mppFile = file("build/libs/patches-0.0.1-dev8.mpp")
             val patchListFile = rootProject.file("patches-list.json")
 
             if (!mppFile.exists()) throw GradleException("mpp file not found: ${mppFile.absolutePath}")
@@ -132,10 +132,10 @@ tasks.register<JavaExec>("patchApk") {
     dependsOn("jar")
     classpath = sourceSets["main"].runtimeClasspath + files(tasks.jar.get().archiveFile)
     mainClass.set("app.morphe.PatcherMainKt")
-    // Authoritative 7.5.8 target (versionCode 2758010) matching tantan-decompiled-7.5.8.
+    // Authoritative 7.5.9 target (versionCode 2759010) matching tantan-decompiled-7.5.9.
     // Universal APK (merged splits) — the split base alone has no lib/ entries (gotcha #2:
     // arm64 native libs live ONLY in the config split; base-only patching ships a broken app).
-    val apkFile = rootProject.file("tantan-7.5.8-universal.apk")
+    val apkFile = rootProject.file("tantan-7.5.9-universal.apk")
     val outputApk = rootProject.file("tantan-premium-unlocked.apk")
     args = listOf(apkFile.absolutePath, outputApk.absolutePath)
 }
@@ -149,7 +149,7 @@ tasks.register<JavaExec>("signApk") {
     val inputApk = if (project.hasProperty("apkIn")) {
         project.property("apkIn") as String
     } else {
-        rootProject.file("tantan-7.5.8-universal.apk").absolutePath
+        rootProject.file("tantan-7.5.9-universal.apk").absolutePath
     }
     val outputApk = if (project.hasProperty("apkOut")) {
         project.property("apkOut") as String

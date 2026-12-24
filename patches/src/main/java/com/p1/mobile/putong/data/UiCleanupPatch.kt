@@ -797,7 +797,7 @@ val uiCleanupPatch = bytecodePatch(
         // check-casts the STABLE NewMeetTabItemView). Injected smali runs before each check-cast
         // where v3 holds the freshly-inflated View (verify regs layout on any future re-anchor);
         // clobbers v0/v2 — dead on both mutually-exclusive branches at the injection points.
-        // Badge resource id is VERSION-PINNED: 0x7f0a1b75 in 7.5.7 (0x7f0a1b5a in 7.5.6.1) —
+        // Badge resource id is VERSION-PINNED: 0x7f0a1b87 in 7.5.9 (0x7f0a1b75 in 7.5.7/7.5.8, 0x7f0a1b5a in 7.5.6.1) —
         // re-derive from tantan-decompiled-<ver>/resources/res/values/public.xml on each migration.
         resolver.getMiscClass("newMeetBadgeBinder")?.let { classDef ->
             mutableClassDefBy(classDef).methods.firstOrNull { m ->
@@ -807,7 +807,7 @@ val uiCleanupPatch = bytecodePatch(
             }?.let { method ->
                 val instructions = method.cachedInstructions()
                 val badgeSmali = """
-                    const v0, 0x7f0a1b75
+                    const v0, 0x7f0a1b87
                     invoke-virtual {v3, v0}, Landroid/view/View;->findViewById(I)Landroid/view/View;
                     move-result-object v0
                     const/16 v2, 0x8

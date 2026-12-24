@@ -24,11 +24,11 @@ internal const val TANTAN_USER_CLASS = "Lcom/p1/mobile/putong/data/User;"
 
 /**
  * Dex type of the Rx Observable/Single. Renamed each major refactor:
- * `Lrx/c;` (7.5.4) -> `Ll/vpf;` (7.5.6.1) -> `Ll/zqf;` (7.5.7, 7.5.8).
- * Old names get REUSED for unrelated classes in later releases (vpf is an Alibaba
- * OSS utility in 7.5.8), so never trust descriptor presence alone as identity proof.
+ * `Lrx/c;` (7.5.4) -> `Ll/vpf;` (7.5.6.1) -> `Ll/zqf;` (7.5.7, 7.5.8) -> `Ll/atf;` (7.5.9).
+ * Old names get REUSED for unrelated classes in later releases (zqf is ODiamondFakeMatchAct
+ * in 7.5.9), so never trust descriptor presence alone as identity proof.
  */
-internal const val RX_TYPE = "Ll/zqf;"
+internal const val RX_TYPE = "Ll/atf;"
 
 /**
  * Dex descriptor of the `CoreLikers.LikersTriggerBy` enum. Stable in 7.5.4, 7.5.7, and 7.5.8;
@@ -52,9 +52,9 @@ internal val tantanCompatibility = Compatibility(
     ),
     targets = listOf(
         AppTarget(
-            version = "7.5.8",
-            versionCode = 2758010,
-            description = "Tested on 7.5.8",
+            version = "7.5.9",
+            versionCode = 2759010,
+            description = "Tested on 7.5.9",
         )
     )
 )

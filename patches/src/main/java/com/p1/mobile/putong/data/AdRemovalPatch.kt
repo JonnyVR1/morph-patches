@@ -1292,7 +1292,7 @@ val adRemovalPatch = bytecodePatch(
                         if-eqz v9, :vcf_next
                         invoke-virtual {v9}, Lcom/p1/mobile/putong/core/data/VirtualCardType;->ordinal()I
                         move-result v9
-                        sget-object v10, Ll/yef;->a:[I
+                        sget-object v10, Ll/ahf;->a:[I
                         array-length v4, v10
                         if-lt v9, v4, :vcf_check
                         invoke-interface {v3}, Ljava/util/Iterator;->remove()V
