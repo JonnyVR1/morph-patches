@@ -7,7 +7,7 @@ import com.p1.mobile.putong.data.*
  * Registry of every patch shipped by this bundle.
  *
  * Categories:
- *  1. GMS Compatibility          - Signature spoofing, auth headers, MicroG support, GMS availability bypass
+ *  1. GMS Compatibility          - Signature spoofing, auth headers, Morph MicroG 8.x support, GMS availability bypass
  *  2. Premium Unlock             - Tier statuses, privilege gates, subscription
  *                                  validation, regional gates, feature gates, display
  *  3. Messaging Enhancement      - Message limits, pin chat, voice/video calls, quick chat

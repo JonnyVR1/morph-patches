@@ -23,7 +23,7 @@ https://raw.githubusercontent.com/JonnyVR1/morph-patches/main/patches-bundle.jso
 | Messaging Enhancement | Message limits, pin chat, voice/video calls, typing indicator, visitor limits, buzz toggles, telepathy reply-length, voice 60s cap |
 | Analytics Disable | FoxStatistics, Fox uploaders, OAID, GAID, OneID, GA4, FB auto-events, push tracking, xlog, Beatles, Firebase Sessions, AppsFlyer, CleverTap |
 | Dialog Cleanup | OMS gate, creator-level backstops, recall-match popup, UX questionnaire, post-swipe suggesters |
-| GMS Compatibility | Signature spoofing, Maps auth header injection, MicroG support, GMS availability bypass |
+| GMS Compatibility | Signature spoofing, Maps auth header injection, Morph MicroG 8.x (`app.morphe.android.gms`) support, GMS availability bypass |
 | Ad Removal | Nav bar banners, native feed ads, live streaming ads, floating promo popups, Town Tales casual-game promo, conversation-list fake promo cells, 2-line liked-you pill, official-advert, decor-banner floats |
 | Privacy Enhancement | Root/emulator detection bypass, ShuMeng SDK block, package enumeration prevention, screenshot warning, contacts upload block, clipboard invite reads, MK bridge app enumeration, WebView mixed-content hardening |
 | Location Enhancement | Distance gate, GPS re-fetch throttle, mock-location flag zero |

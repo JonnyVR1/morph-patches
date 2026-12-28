@@ -24,7 +24,7 @@ This repository contains patches and tools for the Tantan Android APK (internati
 ```
 **Important:** Always use `:patches:repackMppWithPatchList` — it ensures the .mpp contains both `classes.dex` and `patches-list.json`. `:patches:buildAndroid`/`:patches:build` alone produces an incomplete .mpp.
 
-**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev8.mpp | grep -E "classes.dex|patches-list.json"` — should show both files.
+**Verification:** `unzip -l patches/build/libs/patches-0.0.1-dev9.mpp | grep -E "classes.dex|patches-list.json"` — should show both files.
 
 **Build-order trap:** `:patches:patchApk` depends on `jar`, which REGENERATES the .mpp as a plain class jar. Always run `:patches:repackMppWithPatchList` LAST (after `patchApk`), with `--rerun-tasks` if needed.
 
@@ -41,8 +41,8 @@ Output: `tantan-premium-unlocked.apk` in repo root (~55 MB, signed, installable)
 3. Re-upload the three files via `uploads.github.com` (not `api.github.com`):
 ```bash
 curl -s -X POST -H "Authorization: token $GITHUB_TOKEN" -H "Content-Type: application/octet-stream" \
-  --data-binary @patches/build/libs/patches-0.0.1-dev8.mpp \
-  "https://uploads.github.com/repos/JonnyVR1/morph-patches/releases/<RELEASE_ID>/assets?name=patches-0.0.1-dev8.mpp"
+  --data-binary @patches/build/libs/patches-0.0.1-dev9.mpp \
+  "https://uploads.github.com/repos/JonnyVR1/morph-patches/releases/<RELEASE_ID>/assets?name=patches-0.0.1-dev9.mpp"
 # Repeat for patches-list.json and patches-bundle.json (Content-Type: application/json)
 ```
 Expected .mpp size: ~880 KB (~40 KB means `buildAndroid` was not run).
@@ -58,7 +58,7 @@ Expected .mpp size: ~880 KB (~40 KB means `buildAndroid` was not run).
 | Messaging | Message limits, pin chat, voice/video calls, typing indicator, visitor limits, conversation entry, buzz toggles, telepathy reply-length, voice 60s cap | `telepathyReplyLimit`, `voiceRecord`, `voiceRecordInner` |
 | AnalyticsDisable | FoxStatistics, Fox uploaders, OAID, GAID, OneID, GA4, FB auto-events, push tracking, xlog, Beatles/xlog, Firebase Sessions, AppsFlyer, CleverTap | `coreEventLogger`, `foxUploader`, `oaidHelper`, `ga4Collection`, `fbAutoEvents`, `pushTracker`, `xlogPull`, `beatles`, `xlogUploader` |
 | DialogCleanup | OMS gate, creator-level backstops, recall-match popup, UX questionnaire, post-swipe suggesters | `recallMatchPopup`, `uxQuestionnaire` |
-| GmsCompatibility | Signature spoofing via ContentProvider, Maps auth header injection, MicroG support, GMS availability bypass | — |
+| GmsCompatibility | Signature spoofing via ContentProvider, Maps auth header injection, Morph MicroG 8.x (`app.morphe.android.gms`) support, GMS availability bypass | — |
 | AdRemoval | Nav bar banners, native feed ads, live streaming ads, live square ads, Town Tales casual-game promo manager + swipe-deck `IntlVipCard`, conversation-list fake promo cells (incl. `local_instant_chat_guide`), home see_tips 2-line liked-you/online pill (sink-void), all floating promo popups (FloatingPopupBlocker, Dec 2026) | `casualGameManager`, `seeTipsFunnel`, `popQueue`, `growthPushRunner`, `matchedPopRunner`, `homeCoordinator`, `matchFloatPoster`, `matchFloatRunner`, `officialAdvertRenderer`, `cu0FloatHost` |
 | PrivacyEnhancement | Root/emulator detection bypass, ShuMeng SDK block, package enumeration prevention, screenshot warning, contacts upload block, clipboard invite reads, MK bridge app enumeration, WebView mixed-content hardening | `screenshotWarning`, `contactsSync`, `clipboardInvite`, `mkBridge` |
 | LocationEnhancement | Distance gate (500.0→1.0), GPS re-fetch throttle, mock-location flag zero | `mockLocationFlag` |
@@ -276,6 +276,8 @@ Before any non-trivial backend task, apply the fable-method loop; for tasks that
 
 dev8 ports every patchset 7.5.8 (2758010) → 7.5.9 (2759010). Target APK is `tantan-7.5.9-universal.apk` (merged via `:patches:mergeSplits` — the split base has **zero lib/ entries**, patching it alone ships a broken app). Signing cert unchanged (`7c5d634c…`), GMS spoof constants still valid.
 
+> **dev9 (Dec 2026):** GmsCompatibility migrated to **Morph MicroG 8.x** — vendor `app.revanced` → `app.morphe` (package `app.morphe.android.gms`), `app.revanced.MICROG_PACKAGE_NAME` meta-data deleted (upstream morphe-patches #6876), spoofed signature rewritten as lowercase separator-free SHA-1 hex (`715bab0f…00f0`) in BOTH the resourcePatch and binary-manifest injection paths. `ORIGINAL_SHA1` (X-Android-Cert header) stays uppercase. Hard cut: dev9-patched apps need Morph MicroG 8.0+ installed.
+
 ### Named constants (changed)
 - `RX_TYPE` = `"Ll/atf;"` (was `"Ll/zqf;"` in 7.5.8 — zqf is now ODiamondFakeMatchAct)
 - `LIKERS_TRIGGER` = `"Lcom/p1/mobile/putong/core/api/CoreLikers\$LikersTriggerBy;"` — UNCHANGED
@@ -341,3 +343,5 @@ dev8 ports every patchset 7.5.8 (2758010) → 7.5.9 (2759010). Target APK is `ta
 - Experimental voice-to-text: still server-gated
 
 **Verification record (dev8):** 16/16 patches OK, **643** changed classes, 1 expected drift warning (deckVirtualCardFilter z0), all kills DEX-confirmed first-instruction in the patched APK.
+
+**Verification record (dev9, MicroG 8 migration):** 16/16 patches OK, **643** changed classes, 1 expected drift warning (deckVirtualCardFilter z0). DEX-confirmed: zero `app.revanced` strings (raw scan all 12 dex + manifest), `app.morphe.android.gms` literals present in GMS classes + `Ll/x15;->e/h` (Dynamite), `GoogleApiAvailabilityLight.isGooglePlayServicesAvailable` still `const/4 v0,0x0; return v0`. Binary manifest: `app.morphe.android.gms.SPOOFED_PACKAGE_NAME`/`SPOOFED_PACKAGE_SIGNATURE` with lowercase-hex value, `<queries>` package updated, no `MICROG_PACKAGE_NAME`. On-device Maps smoke pending.

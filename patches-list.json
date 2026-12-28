@@ -169,7 +169,7 @@
     },
     {
       "name": "GMS Compatibility",
-      "description": "Makes Google Maps and GMS-dependent features work in re-signed APKs. Includes signature spoofing, auth header fixes, MicroG support, and GMS availability bypass.",
+      "description": "Makes Google Maps and GMS-dependent features work in re-signed APKs. Includes signature spoofing, auth header fixes, Morph MicroG 8.x support, and GMS availability bypass.",
       "default": true,
       "dependencies": [
         "ResourcePatch"

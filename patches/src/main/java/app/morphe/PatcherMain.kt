@@ -214,7 +214,7 @@ private fun patchManifestBytes(manifestBytes: ByteArray, authority: String, prov
             setAttrString(providerElement, "initOrder", "2147483647")
         }
 
-        // Inject meta-data entries for MicroG signature spoofing (always, even if provider exists)
+        // Inject meta-data entries for Morph MicroG 8.x signature spoofing (always, even if provider exists)
         fun addMetadata(name: String, value: String) {
             val newElement = applicationElementClass.getMethod("newElement", String::class.java)
             val metadataElement = newElement.invoke(applicationElement, "meta-data")
@@ -222,9 +222,9 @@ private fun patchManifestBytes(manifestBytes: ByteArray, authority: String, prov
             setAttrString(metadataElement, "value", value)
         }
 
-        addMetadata("app.revanced.android.gms.SPOOFED_PACKAGE_NAME", "com.tantantribe.tribe")
-        addMetadata("app.revanced.android.gms.SPOOFED_PACKAGE_SIGNATURE", "71:5B:AB:0F:36:33:95:FE:34:D1:87:68:4B:0E:F7:71:A9:D4:00:F0")
-        addMetadata("app.revanced.MICROG_PACKAGE_NAME", "app.revanced.android.gms")
+        addMetadata("app.morphe.android.gms.SPOOFED_PACKAGE_NAME", "com.tantantribe.tribe")
+        // Morph MicroG 8 expects the SHA-1 as lowercase hex without colon separators.
+        addMetadata("app.morphe.android.gms.SPOOFED_PACKAGE_SIGNATURE", "715bab0f363395fe34d187684b0ef771a9d400f0")
 
         // GA4 measurement engine collection off (boolean-typed meta-data; the obfuscated engine
         // reads firebase_analytics_collection_enabled / _deactivated via Bundle.getBoolean).

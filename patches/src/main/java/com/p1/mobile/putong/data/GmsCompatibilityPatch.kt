@@ -18,7 +18,7 @@ import org.w3c.dom.Element
 
 private const val ORIGINAL_PACKAGE = "com.tantantribe.tribe"
 private const val ORIGINAL_SHA1 = "715BAB0F363395FE34D187684B0EF771A9D400F0"
-private const val VENDOR_GROUP_ID = "app.revanced"
+private const val VENDOR_GROUP_ID = "app.morphe"
 private const val VENDOR_GMS_PACKAGE = "$VENDOR_GROUP_ID.android.gms"
 
 private const val RETURN_INT_SUCCESS = """
@@ -87,15 +87,11 @@ private val manifestPatch = resourcePatch {
             metadata.setAttribute("android:value", TANTAN_PACKAGE_NAME)
             application.appendChild(metadata)
 
+            // Morph MicroG 8 compares the spoofed signature as lowercase hex without separators.
             val signatureMetadata = document.createElement("meta-data")
             signatureMetadata.setAttribute("android:name", "$VENDOR_GMS_PACKAGE.SPOOFED_PACKAGE_SIGNATURE")
-            signatureMetadata.setAttribute("android:value", "71:5B:AB:0F:36:33:95:FE:34:D1:87:68:4B:0E:F7:71:A9:D4:00:F0")
+            signatureMetadata.setAttribute("android:value", "715bab0f363395fe34d187684b0ef771a9d400f0")
             application.appendChild(signatureMetadata)
-
-            val microgMetadata = document.createElement("meta-data")
-            microgMetadata.setAttribute("android:name", "app.revanced.MICROG_PACKAGE_NAME")
-            microgMetadata.setAttribute("android:value", VENDOR_GMS_PACKAGE)
-            application.appendChild(microgMetadata)
 
             // GA4 measurement engine collection off. The obfuscated engine reads
             // firebase_analytics_collection_enabled via Bundle.getBoolean (default false), so a
@@ -150,7 +146,7 @@ private val RETURN_NULL = """
 val gmsCompatibilityPatch = bytecodePatch(
     name = "GMS Compatibility",
     description = "Makes Google Maps and GMS-dependent features work in re-signed APKs. " +
-            "Includes signature spoofing, auth header fixes, MicroG support, and GMS availability bypass.",
+            "Includes signature spoofing, auth header fixes, Morph MicroG 8.x support, and GMS availability bypass.",
     default = true,
 ) {
     compatibleWith(tantanCompatibility)
@@ -218,8 +214,8 @@ val gmsCompatibilityPatch = bytecodePatch(
 
         // ── Block all GMS error resolution intents ──
         // When GMS error codes (1/2/3) surface through connection failures, these methods create
-        // intents that open the microG-RE app settings page. Patching them to return null/void
-        // prevents the app from navigating away to microG-RE settings.
+        // intents that open the Morph MicroG settings page. Patching them to return null/void
+        // prevents the app from navigating away to Morph MicroG settings.
         // This does NOT break Maps compatibility — Maps works via the isGooglePlayServicesAvailable
         // patches (returning 0/SUCCESS) and signature spoofing, not through error resolution flows.
 
@@ -369,7 +365,7 @@ val gmsCompatibilityPatch = bytecodePatch(
         // resolution calls), so this survives class renames. We rewrite ONLY the exact package
         // literal; descriptor/authority/binder-interface strings (e.g. "…gms.chimera",
         // "…gms.dynamite.descriptors.", "IDynamiteLoader") are intentionally left alone — the
-        // MicroG vendor APK registers those under the same authorities.
+        // Morph MicroG vendor APK registers those under the same authorities.
         val dynamiteClasses = resolver.getDynamiteClasses()
         if (dynamiteClasses.isEmpty()) {
             System.err.println("ANCHOR DRIFT WARNING: dynamiteClasses resolved 0 classes - maps_dynamite package rewrite is INERT (check Chimera/Dynamite anchors)")
