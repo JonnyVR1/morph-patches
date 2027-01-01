@@ -1248,33 +1248,51 @@ val adRemovalPatch = bytecodePatch(
             println("PromoAudit: popQueue ${classDef.type} display gate ${gate.firstOrNull()?.name}(${gate.firstOrNull()?.parameterTypes?.joinToString(",")}) return-false (${gate.size})")
         } ?: println("ANCHOR DRIFT WARNING: popQueue display gate (zng) unresolved")
 
-        // ── Deck virtual-card filter (hef.z0) ──
-        // The static z0(hef, xcg)V method populates v5 (the card ArrayList) via x34.r,
-        // then adds it to kff.e before notifyDataSetChanged. Virtual cards with no renderer
-        // in the yef switch table (Unknown, SeeSuggestCard, FreeBoostIntroCard, FakeTimeLimit,
-        // OnlineMatchChatBootCard, OneMatchGuideCard, GreetGuideCard) render as empty
-        // FrameLayouts — bff.s() returns null, VirtualCard.setAdapter(null) inflates nothing.
-        // Filter v5 right after x34.r populates it (instruction [26]): iterate with an
-        // Iterator, check each item's virtualCardType against yef.a[ordinal] (0 = no renderer),
-        // remove if unmapped. Uses v3/v4/v8/v9/v10 as scratch (all free at injection point;
-        // v5 is the target list, v0/v1/v2/v6/v7/v11/v12 are live). 21 instructions, preflight-
-        // checked. Injected at index populateIdx+1 (after x34.r, before any v5 consumer).
+        // ── Deck virtual-card filter (homeCoordinator populate) ──
+        // The static populate method (hef.z0 in 7.5.8, lgf.y0 in 7.5.9) populates the card
+        // ArrayList via a44.r (was x34.r in 7.5.8), then copies it to the deck adapter before
+        // notifyDataSetChanged. Two blank-card classes must be removed at the DATA level, because
+        // every deck item is a UserProfileExpandedCardRoot with a visible card background
+        // (core_home_expanded_card_bg) — hiding/voiding the renderer leaves the empty shell:
+        //  a) Virtual cards with NO renderer in the ahf switch table (Unknown, SeeSuggestCard,
+        //     FreeBoostIntroCard, FakeTimeLimit, OnlineMatchChatBootCard, OneMatchGuideCard,
+        //     GreetGuideCard) — bff.s() returns null, VirtualCard.setAdapter(null) inflates
+        //     nothing, yet the shell stays. Removed via ahf.a[ordinal] == 0.
+        //  b) Promo cards whose renderer/bind IS voided by this patchset — IntlVipCard (Town
+        //     Tales churn-back, TOWN_TALES_SWIPE_DECK GONE), NativeAdViewCard, MarryAdCard,
+        //     FourSelectOneAdCard, DailySelectionAdCard. These ARE mapped in ahf (so (a) keeps
+        //     them) but render empty after our kills → the reported blank card. Removed by
+        //     STABLE enum-field identity (sget-object VirtualCardType-><CONST>), never ordinals
+        //     (enum order churns between releases; field names are Gson/valueOf-stable).
+        // Filter the list right after a44.r populates it: iterate with an Iterator, remove items
+        // matching (a) or (b). Uses v3/v4/v8/v9/v10 as scratch (all free at injection point;
+        // v5 is the target list, v0/v1/v2/v6/v7/v11/v12 are live — DEX-verified on lgf.y0
+        // regs=13, a44.r at instr[26]). 32 instructions, preflight-checked. Injected at
+        // index populateIdx+1 (after a44.r, before any list consumer).
+        // RESOLUTION: obfuscation-immune — resolved by shape (static void 2-param) + behavioral
+        // anchor (a44.r call in body), never by obfuscated method name (gotcha #17).
         resolver.getAdClass("homeCoordinator")?.let { classDef ->
             val mutableClassDef = mutableClassDefBy(classDef)
-            val z0Method = mutableClassDef.methods.firstOrNull { m ->
-                m.name == "z0" && AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
+            val populateMethod = mutableClassDef.methods.firstOrNull { m ->
+                AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
                     m.parameterTypes.size == 2 &&
                     m.parameterTypes[0] == classDef.type &&
                     m.parameterTypes[1].startsWith("L") &&
                     !m.parameterTypes[1].startsWith("Ljava") &&
-                    !m.parameterTypes[1].startsWith("Landroid")
+                    !m.parameterTypes[1].startsWith("Landroid") &&
+                    m.cachedAdInstructions().any { instr ->
+                        instr is ReferenceInstruction &&
+                            (instr.reference as? MethodReference)?.let { ref ->
+                                ref.definingClass == "Ll/a44;" && ref.name == "r"
+                            } == true
+                    }
             }
-            if (z0Method != null) {
-                val instructions = z0Method.implementation?.instructions?.toList() ?: emptyList()
+            if (populateMethod != null) {
+                val instructions = populateMethod.implementation?.instructions?.toList() ?: emptyList()
                 val populateIdx = instructions.indexOfFirst { instr ->
                     instr is ReferenceInstruction &&
                         (instr.reference as? MethodReference)?.let { ref ->
-                            ref.definingClass == "Ll/x34;" && ref.name == "r"
+                            ref.definingClass == "Ll/a44;" && ref.name == "r"
                         } == true
                 }
                 if (populateIdx >= 0) {
@@ -1290,30 +1308,41 @@ val adRemovalPatch = bytecodePatch(
                         check-cast v8, Lcom/p1/mobile/putong/core/api/CoreSuggested${'$'}UserInfo;
                         iget-object v9, v8, Lcom/p1/mobile/putong/core/api/CoreSuggested${'$'}UserInfo;->virtualCardType:Lcom/p1/mobile/putong/core/data/VirtualCardType;
                         if-eqz v9, :vcf_next
+                        sget-object v10, Lcom/p1/mobile/putong/core/data/VirtualCardType;->IntlVipCard:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eq v9, v10, :vcf_remove
+                        sget-object v10, Lcom/p1/mobile/putong/core/data/VirtualCardType;->NativeAdViewCard:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eq v9, v10, :vcf_remove
+                        sget-object v10, Lcom/p1/mobile/putong/core/data/VirtualCardType;->MarryAdCard:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eq v9, v10, :vcf_remove
+                        sget-object v10, Lcom/p1/mobile/putong/core/data/VirtualCardType;->FourSelectOneAdCard:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eq v9, v10, :vcf_remove
+                        sget-object v10, Lcom/p1/mobile/putong/core/data/VirtualCardType;->DailySelectionAdCard:Lcom/p1/mobile/putong/core/data/VirtualCardType;
+                        if-eq v9, v10, :vcf_remove
                         invoke-virtual {v9}, Lcom/p1/mobile/putong/core/data/VirtualCardType;->ordinal()I
-                        move-result v9
+                        move-result v4
                         sget-object v10, Ll/ahf;->a:[I
-                        array-length v4, v10
-                        if-lt v9, v4, :vcf_check
+                        array-length v8, v10
+                        if-lt v4, v8, :vcf_check
+                        :vcf_remove
                         invoke-interface {v3}, Ljava/util/Iterator;->remove()V
                         goto :vcf_next
                         :vcf_check
-                        aget v4, v10, v9
-                        if-nez v4, :vcf_next
+                        aget v8, v10, v4
+                        if-nez v8, :vcf_next
                         invoke-interface {v3}, Ljava/util/Iterator;->remove()V
                         :vcf_next
                         goto :vcf_loop
                         :vcf_done
                         nop
                     """
-                    z0Method.preflightSmali(deckFilter, 22)
-                    z0Method.addInstructions(populateIdx + 1, deckFilter)
-                    println("DeckVirtualCardFilter: injected at index ${populateIdx + 1} in ${classDef.type}->z0 (regs=${z0Method.implementation?.registerCount})")
+                    populateMethod.preflightSmali(deckFilter, 32)
+                    populateMethod.addInstructions(populateIdx + 1, deckFilter)
+                    println("DeckVirtualCardFilter: injected at index ${populateIdx + 1} in ${classDef.type}->${populateMethod.name} (regs=${populateMethod.implementation?.registerCount})")
                 } else {
-                    println("ANCHOR DRIFT WARNING: deckVirtualCardFilter x34.r call not found in z0")
+                    println("ANCHOR DRIFT WARNING: deckVirtualCardFilter a44.r call not found in ${populateMethod.name}")
                 }
             } else {
-                println("ANCHOR DRIFT WARNING: deckVirtualCardFilter z0 method not found in ${classDef.type}")
+                println("ANCHOR DRIFT WARNING: deckVirtualCardFilter populate method not found in ${classDef.type}")
             }
         } ?: println("ANCHOR DRIFT WARNING: deckVirtualCardFilter homeCoordinator unresolved")
 

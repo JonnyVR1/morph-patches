@@ -1632,22 +1632,10 @@ class UnifiedClassResolver(private val context: BytecodePatchContext) {
             }) {
             resolvedClasses["icebreakLimit"] = classDef
         }
-        // Deck virtual-card filter (hef.z0): the static method that populates kff.e before
-        // notifyDataSetChanged. Anchor: static (hef, xcg)V shape in the homeCoordinator class.
-        // Filters virtual cards with no renderer (Unknown, SeeSuggestCard, FreeBoostIntroCard,
-        // FakeTimeLimit, OnlineMatchChatBootCard, OneMatchGuideCard, GreetGuideCard) that render
-        // as empty FrameLayouts in the swipe deck.
-        if ("deckVirtualCardFilter" !in resolvedClasses &&
-            classDef.methods.any { m ->
-                m.name == "z0" && AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
-                    m.parameterTypes.size == 2 &&
-                    m.parameterTypes[0] == classDef.type &&
-                    m.parameterTypes[1].startsWith("L") &&
-                    !m.parameterTypes[1].startsWith("Ljava") &&
-                    !m.parameterTypes[1].startsWith("Landroid")
-            }) {
-            resolvedClasses["deckVirtualCardFilter"] = classDef
-        }
+        // Deck virtual-card filter: RESOLVED IN AdRemovalPatch by shape + a44.r behavioral anchor.
+        // The former "deckVirtualCardFilter" key here gated on m.name == "z0" (7.5.8 method name,
+        // renamed to y0 in 7.5.9) and was read by nothing — removed per gotcha #17 (no obfuscated
+        // names in resolver conditions; dead keys invite stale-name reintroduction).
     }
 
     fun getAnalyticsClass(key: String): ClassDef? = resolvedClasses[key]

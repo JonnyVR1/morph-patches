@@ -338,10 +338,12 @@ dev8 ports every patchset 7.5.8 (2758010) → 7.5.9 (2759010). Target APK is `ta
 - See-purchase-guide dispatcher (`xff.call`): case 1 guard
 
 ### Pending blocks (carried forward, unchanged)
-- Deck-insert filters (`tq3`/`uu3`): PARTIALLY RESOLVED — empty virtual card filter at `hef.z0` in 7.5.8; z0 method not found in `lgf` (7.5.9 home coordinator). 1 expected ANCHOR DRIFT WARNING.
+- Deck-insert filters (`tq3`/`uu3`): **RESOLVED in 0.0.2-dev1** — empty virtual card filter now injected by shape + `a44.r` behavioral anchor at `lgf.y0` index 27 (no drift warning); extended to also remove promo card types whose renderers are voided (IntlVipCard, NativeAdViewCard, MarryAdCard, FourSelectOneAdCard, DailySelectionAdCard) via stable enum-field identity.
 - aiChatCompanion: still unresolvable
 - Experimental voice-to-text: still server-gated
 
 **Verification record (dev8):** 16/16 patches OK, **643** changed classes, 1 expected drift warning (deckVirtualCardFilter z0), all kills DEX-confirmed first-instruction in the patched APK.
 
 **Verification record (dev9, MicroG 8 migration):** 16/16 patches OK, **643** changed classes, 1 expected drift warning (deckVirtualCardFilter z0). DEX-confirmed: zero `app.revanced` strings (raw scan all 12 dex + manifest), `app.morphe.android.gms` literals present in GMS classes + `Ll/x15;->e/h` (Dynamite), `GoogleApiAvailabilityLight.isGooglePlayServicesAvailable` still `const/4 v0,0x0; return v0`. Binary manifest: `app.morphe.android.gms.SPOOFED_PACKAGE_NAME`/`SPOOFED_PACKAGE_SIGNATURE` with lowercase-hex value, `<queries>` package updated, no `MICROG_PACKAGE_NAME`. On-device Maps smoke pending.
+
+**Verification record (0.0.2-dev1, blank-card fix):** 16/16 patches OK, **0** drift warnings. Deck filter DEX-verified at `Ll/lgf;->y0` index 27 (32 instructions, regs=13, v3/v4/v8/v9/v10 scratch, v5 target list). .mpp size: 1,161,412 B.
